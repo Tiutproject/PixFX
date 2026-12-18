@@ -1,0 +1,29 @@
+# PixFX
+
+Editor desain vektor + foto untuk Android (Kotlin, Jetpack Compose), terinspirasi PixelLab.
+
+## Fitur
+- Layer: teks, persegi, elips, bintang, garis, pena bebas, foto
+- Gestur: geser, cubit-zoom, putar layer terpilih; undo/redo
+- Properti: warna isi/tepi, tebal tepi, sudut, transparansi, rotasi, bayangan, urutan layer
+- Proyek: simpan/buka file `.vpx` (ZIP: project.json + gambar) lewat menu ⋮
+- Crop foto (bebas, 1:1, 16:9, 4:5), stiker vektor & emoji
+- Rotasi layar: tata letak portrait/landscape, state tetap terjaga
+- Foto: kecerahan, kontras, saturasi, hitam-putih, sepia, putar, balik
+- Font: unduh dari dafont.com (cari / populer), dipasang ke penyimpanan aplikasi
+- Ekspor: PNG, JPG (Pictures/PixFX), SVG vektor (Download/PixFX)
+- Bahasa: English, Indonesia, Español (tambah: folder `values-xx/strings.xml` + `res/xml/locales_config.xml` + daftar di `SettingsDialog.kt`)
+- Tema: ikuti sistem / terang / gelap (Material You di Android 12+)
+
+## Menjalankan
+1. Buka folder ini di Android Studio (Koala atau lebih baru), tunggu Gradle sync (wrapper dibuat otomatis).
+2. Jalankan di perangkat/emulator Android 10+ (minSdk 29).
+
+## Catatan dafont
+dafont.com tidak punya API resmi. `DafontRepository` membaca HTML halaman pencarian dan mengunduh ZIP dari `dl.dafont.com`.
+Jika markup situs berubah, perbarui `LINK_REGEX`. Banyak font hanya gratis untuk penggunaan pribadi — cek lisensinya.
+
+## Build otomatis (GitHub Actions)
+Workflow `.github/workflows/android.yml` membangun APK debug setiap push ke `main`
+dan menerbitkannya sebagai GitHub Release (pra-rilis `debug-<nomor>`; tag `v*` menjadi rilis biasa).
+Buka tab **Releases** di repo untuk mengunduh `PixFX-debug.apk`.
