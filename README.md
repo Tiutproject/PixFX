@@ -27,3 +27,11 @@ Jika markup situs berubah, perbarui `LINK_REGEX`. Banyak font hanya gratis untuk
 Workflow `.github/workflows/android.yml` membangun APK debug setiap push ke `main`
 dan menerbitkannya sebagai GitHub Release (pra-rilis `debug-<nomor>`; tag `v*` menjadi rilis biasa).
 Buka tab **Releases** di repo untuk mengunduh `PixFX-debug.apk`.
+
+## v1.1
+- Layar awal profesional: daftar proyek (cari, urut, ganti nama, duplikat, hapus), tab Template, lembar "Proyek baru" dengan preset ukuran
+- Proyek tersimpan otomatis di penyimpanan aplikasi (tombol kembali / ke latar belakang)
+- Tema hitam-putih (terang/gelap) dan ikon baru: huruf P dengan FX kecil
+
+## Update lewat HP
+Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lalu build APK berjalan otomatis.

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Settings
@@ -50,7 +51,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Tab
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
@@ -112,12 +115,11 @@ private fun viewport(w: Float, h: Float, docW: Int, docH: Int): Viewport {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(vm: EditorViewModel, onOpenFonts: () -> Unit, onOpenSettings: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenSettings: () -> Unit) {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::addImage) }
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::saveProject) }
-    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openProject) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var exportMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -131,7 +133,8 @@ fun EditorScreen(vm: EditorViewModel, onOpenFonts: () -> Unit, onOpenSettings: (
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { Text(vm.currentName.ifBlank { stringResource(R.string.app_name) }, maxLines = 1) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     IconButton(onClick = vm::undo, enabled = vm.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) }
                     IconButton(onClick = vm::redo, enabled = vm.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
@@ -147,8 +150,6 @@ fun EditorScreen(vm: EditorViewModel, onOpenFonts: () -> Unit, onOpenSettings: (
                     Box {
                         IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(moreMenu, { moreMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.new_project)) }, onClick = { moreMenu = false; vm.newProject() })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.open_project)) }, onClick = { moreMenu = false; openLauncher.launch(arrayOf("*/*")) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.save_project)) }, onClick = { moreMenu = false; saveLauncher.launch("project.vpx") })
                             DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { moreMenu = false; onOpenSettings() })
                         }
@@ -174,8 +175,9 @@ fun EditorScreen(vm: EditorViewModel, onOpenFonts: () -> Unit, onOpenSettings: (
 
 @Composable
 private fun ToolPanel(vm: EditorViewModel, tab: Int, onTab: (Int) -> Unit, modifier: Modifier, onOpenFonts: () -> Unit, pickImage: () -> Unit) {
-    Column(modifier) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+    Surface(modifier, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Column(Modifier.fillMaxSize()) {
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp, containerColor = Color.Transparent) {
             listOf(R.string.tab_add, R.string.tab_stickers, R.string.tab_props, R.string.tab_image, R.string.tab_layers).forEachIndexed { i, r ->
                 Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(stringResource(r)) })
             }
@@ -190,6 +192,7 @@ private fun ToolPanel(vm: EditorViewModel, tab: Int, onTab: (Int) -> Unit, modif
                 4 -> LayersPanel(vm)
             }
         }
+    }
     }
 }
 

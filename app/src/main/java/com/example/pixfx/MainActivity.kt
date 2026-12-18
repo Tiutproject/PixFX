@@ -14,6 +14,7 @@ import com.example.pixfx.data.Prefs
 import com.example.pixfx.ui.AppTheme
 import com.example.pixfx.ui.EditorScreen
 import com.example.pixfx.ui.FontsScreen
+import com.example.pixfx.ui.HomeScreen
 import com.example.pixfx.ui.SettingsDialog
 
 // AppCompatActivity diperlukan agar AppCompatDelegate.setApplicationLocales() (ganti bahasa per-aplikasi) berfungsi.
@@ -25,20 +26,32 @@ class MainActivity : AppCompatActivity() {
         val prefs = Prefs(this)
         setContent {
             var themeMode by rememberSaveable { mutableIntStateOf(prefs.themeMode) }
+            var inEditor by rememberSaveable { mutableStateOf(false) }
             var showFonts by rememberSaveable { mutableStateOf(false) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
 
             AppTheme(themeMode) {
-                if (showFonts) {
-                    BackHandler { showFonts = false }
-                    FontsScreen(vm) { showFonts = false }
-                } else {
-                    EditorScreen(vm, onOpenFonts = { showFonts = true }, onOpenSettings = { showSettings = true })
+                when {
+                    showFonts -> {
+                        BackHandler { showFonts = false }
+                        FontsScreen(vm) { showFonts = false }
+                    }
+                    inEditor && vm.currentId != null -> {
+                        val back = { vm.closeProject { inEditor = false } }
+                        BackHandler { back() }
+                        EditorScreen(vm, onBack = { back() }, onOpenFonts = { showFonts = true }, onOpenSettings = { showSettings = true })
+                    }
+                    else -> HomeScreen(vm, onOpenEditor = { inEditor = true }, onSettings = { showSettings = true })
                 }
                 if (showSettings) {
                     SettingsDialog(themeMode, onTheme = { themeMode = it; prefs.themeMode = it }) { showSettings = false }
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.saveNow()   // simpan otomatis saat aplikasi ke latar belakang
     }
 }

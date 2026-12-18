@@ -28,6 +28,18 @@ object Exporter {
         return b
     }
 
+    /** Gambar kecil untuk daftar proyek / template. */
+    fun thumbnail(s: EditorState, maxSide: Int = 360): Bitmap {
+        val k = maxSide / maxOf(s.docW, s.docH).toFloat()
+        val b = Bitmap.createBitmap((s.docW * k).toInt().coerceAtLeast(1), (s.docH * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.scale(k, k)
+        c.drawColor(Color.WHITE)
+        c.drawColor(s.background)
+        LayerRenderer.drawAll(c, s.layers)
+        return b
+    }
+
     /** Menyimpan ke Pictures/VectorPixel (PNG/JPG) atau Download/VectorPixel (SVG) lewat MediaStore. */
     fun save(ctx: Context, s: EditorState, f: ExportFormat): Uri {
         val img = f != ExportFormat.SVG
