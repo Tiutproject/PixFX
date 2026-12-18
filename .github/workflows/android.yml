@@ -52,7 +52,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('debug-{0}', github.run_number) }}
-          name: PixFX ${{ github.ref_type == 'tag' && github.ref_name || format('debug build #{0}', github.run_number) }}
+          name: PixFX ${{ github.ref_type == 'tag' && github.ref_name || format('debug build {0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ github.ref_type != 'tag' }}
           files: PixFX-debug.apk
