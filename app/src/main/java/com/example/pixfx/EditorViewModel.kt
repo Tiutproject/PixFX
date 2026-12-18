@@ -44,7 +44,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var penWidth by mutableStateOf(12f)
     var canUndo by mutableStateOf(false); private set
     var canRedo by mutableStateOf(false); private set
-    @StringRes var messageRes by mutableStateOf<Int?>(null)
+    var messageRes by mutableStateOf<Int?>(null)
 
     val fontRepo = DafontRepository(app)
     var fonts by mutableStateOf(fontRepo.installed()); private set
@@ -291,7 +291,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun export(format: ExportFormat) {
         val snapshot = state
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { Exporter.save(getApplication(), snapshot, format) }.isSuccess }
+            val ok = withContext(Dispatchers.IO) { runCatching { Exporter.save(getApplication<Application>(), snapshot, format) }.isSuccess }
             messageRes = if (ok) R.string.saved else R.string.save_failed
         }
     }
