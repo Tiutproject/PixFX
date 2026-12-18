@@ -1,0 +1,53 @@
+
+name: Diagnose PixFX Project
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check repository files
+        run: |
+          echo "=== ROOT FILES ==="
+          ls -la
+          echo "=== ZIP CHECK ==="
+          if [ ! -f PixFX.zip ]; then
+            echo "PixFX.zip NOT FOUND"
+            exit 1
+          fi
+          echo "PixFX.zip found"
+          echo "=== ZIP CONTENTS ==="
+          unzip -l PixFX.zip
+
+      - name: Extract project
+        run: |
+          mkdir -p source
+          unzip -o PixFX.zip -d source
+
+      - name: Inspect project structure
+        run: |
+          echo "=== PROJECT TREE ==="
+          find source -maxdepth 5 -type f | head -n 200
+
+          echo "=== GRADLE FILES ==="
+          find source -type f \( \
+            -name settings.gradle -o \
+            -name settings.gradle.kts -o \
+            -name build.gradle -o \
+            -name build.gradle.kts -o \
+            -name gradlew \
+          \)
+
+          echo "=== ANDROID MANIFEST ==="
+          find source -name AndroidManifest.xml
+
+          echo "=== APK FILES ==="
+          find source -name "*.apk"
+
+          echo "=== DIAGNOSTIC COMPLETE ==="
