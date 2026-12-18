@@ -3,6 +3,7 @@ name: Android CI
 on:
   push:
     branches: [main, master]
+    paths-ignore: ['update.zip']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -46,9 +47,9 @@ jobs:
           path: PixFX-debug.apk
           if-no-files-found: error
 
-      # Push ke main -> release pra-rilis "debug-<nomor run>"; push tag v* -> release dengan nama tag tsb.
+      # Push/manual run -> pra-rilis "debug-<nomor run>"; tag v* -> rilis dengan nama tag tsb.
       - name: Publish APK to GitHub Release
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('debug-{0}', github.run_number) }}
