@@ -1,0 +1,57 @@
+
+name: Build PixFX APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract PixFX source
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -o PixFX.zip -d source
+
+      - name: Find Android project
+        run: |
+          WRAPPER=$(find source -type f -name gradlew | head -n 1)
+          if [ -z "$WRAPPER" ]; then
+            echo "Gradle wrapper tidak ditemukan."
+            echo "Periksa isi PixFX.zip."
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APK
+        run: |
+          find "$PROJECT_DIR" \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -type f -exec cp {} "$GITHUB_WORKSPACE/PixFX-debug.apk" \;
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixFX-debug
+          path: PixFX-debug.apk
