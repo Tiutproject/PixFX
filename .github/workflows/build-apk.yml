@@ -1,3 +1,4 @@
+
 name: Build PixFX APK
 
 on:
@@ -21,23 +22,26 @@ jobs:
           java-version: '17'
 
       - name: Extract ZIP
-        run: |
-          unzip -o PixFX.zip -d source
+        run: unzip -o PixFX.zip -d source
 
-      - name: Find Gradle project
+      - name: Locate project
         run: |
-          GRADLE=$(find source -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLE" ]; then
-            echo "gradlew tidak ditemukan"
+          PROJECT=$(find source -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "Gradle project tidak ditemukan"
+            find source -maxdepth 3 -type f
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$GRADLE")" >> $GITHUB_ENV
-          chmod +x "$GRADLE"
+          DIR=$(dirname "$PROJECT")
+          echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
