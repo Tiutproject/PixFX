@@ -67,7 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -209,7 +209,7 @@ private fun StickersPanel(vm: EditorViewModel) {
         Text(stringResource(R.string.stickers_emoji), style = MaterialTheme.typography.labelLarge)
         FlowRow {
             Stickers.emojis.forEach { e ->
-                Text(e, fontSize = 32.sp, modifier = Modifier.clickable { vm.addEmoji(e) }.padding(6.dp))
+                Text(e, fontSize = 32.sp, modifier = Modifier.bounceClick { vm.addEmoji(e) }.padding(6.dp))
             }
         }
     }
@@ -429,7 +429,7 @@ private fun LayersPanel(vm: EditorViewModel) {
     Column {
         s.layers.asReversed().forEach { l ->
             Row(
-                Modifier.fillMaxWidth().clickable { vm.select(l.id) }
+                Modifier.fillMaxWidth().bounceClick { vm.select(l.id) }
                     .background(if (l.id == s.selectedId) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -468,7 +468,7 @@ private fun ColorRow(@StringRes label: Int, color: Int, onPick: (Int) -> Unit, o
                     Modifier.size(32.dp).clip(CircleShape)
                         .background(if (c == 0) Color.LightGray else Color(c))
                         .border(if (c == color) 3.dp else 1.dp, if (c == color) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                        .clickable { onPick(c); onDone() }
+                        .bounceClick { onPick(c); onDone() }
                 )
             }
         }
