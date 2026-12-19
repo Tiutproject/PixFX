@@ -35,3 +35,13 @@ Buka tab **Releases** di repo untuk mengunduh `PixFX-debug.apk`.
 
 ## Update lewat HP
 Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lalu build APK berjalan otomatis.
+
+## v1.2
+- Engine efek non-destruktif: 50 efek (warna, blur, matte/key, stroke/bevel, grading) + 13 preset Effect+ (VHS, CRT, Glitch, Film...), urutan/aktif/nonaktif/parameter tersimpan di proyek
+- Copy Background (membaca komposisi di bawah layer, dipotong sesuai bentuk layer, tanpa rekursi)
+- Generator objek 3D (21 objek, raymarching CPU) dengan rotasi, warna, kilap, metalik, cahaya, bayangan
+- Layer: kunci, rename, blend mode, copy/paste/duplikat, grup Normal / Mask On / Mask Off
+- Border (siluet), Stroke, Shadow (warna, blur, jarak, sudut, spread); teks: rata, jarak huruf/baris, huruf besar/kecil, latar teks
+- Impor galeri multi-pilih; Export: PNG/JPG/WebP/SVG, resolusi preset & custom, kualitas, Open/Share
+- Pengaturan proyek (nama, ukuran, skala isi, latar transparan), zoom/pan kanvas dengan papan catur transparansi
+- Animasi spring (tekan, pilih, tab, transisi layar) dengan dukungan reduced-motion

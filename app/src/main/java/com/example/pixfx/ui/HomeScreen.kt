@@ -113,6 +113,9 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onSettings: () -> 
         uri?.let { vm.importProject(it, onOpenEditor) }
     }
 
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+        if (uris.isNotEmpty()) vm.createFromImages(uris, onOpenEditor)
+    }
     LaunchedEffect(Unit) { vm.refreshProjects() }
     LaunchedEffect(vm.messageRes) {
         vm.messageRes?.let { snack.showSnackbar(ctx.getString(it)); vm.messageRes = null }
@@ -168,6 +171,14 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onSettings: () -> 
             }
 
             if (tab == 0) {
+                item(key = "quick") {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { galleryLauncher.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.import_gallery), maxLines = 1) }
+                        androidx.compose.material3.OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) },
+                            Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.open_project), maxLines = 1) }
+                    }
+                }
                 item(key = "search") {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
@@ -297,7 +308,7 @@ private fun SegmentedTabs(selected: Int, labels: List<String>, onSelect: (Int) -
                 Box(
                     Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (sel) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
-                        .clickable { onSelect(i) },
+                        .springClick { onSelect(i) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

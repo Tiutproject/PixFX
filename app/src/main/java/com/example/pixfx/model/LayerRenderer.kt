@@ -10,16 +10,22 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.LruCache
 import androidx.core.graphics.PathParser
+import com.example.pixfx.engine.Solid3D
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/** Satu-satunya kode penggambaran: dipakai untuk tampilan layar DAN ekspor, jadi hasilnya identik. */
+/** Menggambar isi sebuah layer (tanpa efek/shadow). Dipakai oleh [Compositor] dan oleh thumbnail. */
 object LayerRenderer {
-    private val fontCache = HashMap<String, Typeface>()
+    private val fontCache = ConcurrentHashMap<String, Typeface>()
+    private val solidCache = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
 
     fun resolveTypeface(path: String?, bold: Boolean, italic: Boolean): Typeface {
         val base = if (path == null) Typeface.DEFAULT else fontCache.getOrPut(path) {
@@ -34,20 +40,32 @@ object LayerRenderer {
         return Typeface.create(base, style)
     }
 
+    fun clearFont(path: String) { fontCache.remove(path) }
+
     private fun textPaint(l: Layer) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = resolveTypeface(l.fontPath, l.bold, l.italic)
         textSize = l.textSize
+        letterSpacing = l.letterSpacing
     }
 
-    /** (jarak baseline dari atas baris, tinggi baris) */
+    fun displayText(l: Layer): String = when (l.textCaps) {
+        1 -> l.text.uppercase()
+        2 -> l.text.lowercase()
+        3 -> l.text.split(" ").joinToString(" ") { w -> w.lowercase().replaceFirstChar { it.uppercase() } }
+        else -> l.text
+    }
+
+    /** (jarak baseline dari atas baris, tinggi baris termasuk jarak antarbaris) */
     fun lineMetrics(l: Layer): Pair<Float, Float> {
         val fm = textPaint(l).fontMetrics
-        return -fm.ascent to (fm.descent - fm.ascent)
+        val natural = fm.descent - fm.ascent
+        val lh = natural * l.lineSpacing
+        return (lh - natural) / 2f - fm.ascent to lh
     }
 
     fun measureText(l: Layer): Layer {
         val p = textPaint(l)
-        val lines = l.text.split("\n")
+        val lines = displayText(l).split("\n")
         val w = lines.maxOf { p.measureText(it) }.coerceAtLeast(20f)
         val lh = lineMetrics(l).second
         return l.copy(w = w, h = lh * lines.size)
@@ -93,48 +111,39 @@ object LayerRenderer {
         }
     }
 
-    fun drawAll(c: Canvas, layers: List<Layer>) {
-        layers.forEach { if (it.visible) drawLayer(c, it) }
+    fun solidBitmap(l: Layer, detail: Float): Bitmap? {
+        val spec = l.solid ?: return null
+        val px = (((max(l.w, l.h) * detail).toInt().coerceIn(96, 768) + 31) / 32) * 32
+        val key = "${spec.hashCode()}|$px"
+        solidCache.get(key)?.let { return it }
+        val img = Solid3D.render(spec, px)
+        val bmp = Bitmap.createBitmap(img.px, img.w, img.h, Bitmap.Config.ARGB_8888)
+        solidCache.put(key, bmp)
+        return bmp
     }
 
-    fun drawLayer(c: Canvas, l: Layer) {
-        c.save()
-        c.translate(l.x, l.y)
-        c.rotate(l.rotation)
-        c.scale(l.scale, l.scale)
-        val pad = l.strokeWidth + 40f
-        val sc = c.saveLayerAlpha(
-            -l.w / 2 - pad, -l.h / 2 - pad, l.w / 2 + pad, l.h / 2 + pad,
-            (l.opacity.coerceIn(0f, 1f) * 255).toInt()
-        )
-        if (l.shadow) {
-            c.save()
-            c.translate(10f, 10f)
-            body(c, l, 0x66000000, 0x66000000, true)
-            c.restore()
-        }
-        body(c, l, l.fill, l.stroke, false)
-        c.restoreToCount(sc)
-        c.restore()
-    }
-
-    private fun body(c: Canvas, l: Layer, fill: Int, stroke: Int, shadowPass: Boolean) {
+    /** Menggambar isi layer di titik (0,0) = pusat layer. [detail] = piksel raster per satuan layer. */
+    fun drawBody(c: Canvas, l: Layer, detail: Float = 1f) {
         when (l.type) {
+            LayerType.GROUP -> {}
             LayerType.TEXT -> {
                 val p = textPaint(l)
                 val (asc, lh) = lineMetrics(l)
-                l.text.split("\n").forEachIndexed { i, line ->
-                    val x = -l.w / 2
+                val lines = displayText(l).split("\n")
+                if (Color_alpha(l.textBgColor) > 0) {
+                    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = l.textBgColor }
+                    val pad = l.textBgPadding
+                    c.drawRoundRect(-l.w / 2 - pad, -l.h / 2 - pad * 0.5f, l.w / 2 + pad, l.h / 2 + pad * 0.5f, pad, pad, bg)
+                }
+                lines.forEachIndexed { i, line ->
+                    val lw = p.measureText(line)
+                    val x = when (l.textAlign) { 1 -> -lw / 2; 2 -> l.w / 2 - lw; else -> -l.w / 2 }
                     val y = -l.h / 2 + asc + i * lh
                     if (l.strokeWidth > 0f) {
-                        p.style = Paint.Style.STROKE
-                        p.strokeWidth = l.strokeWidth
-                        p.strokeJoin = Paint.Join.ROUND
-                        p.color = stroke
+                        p.style = Paint.Style.STROKE; p.strokeWidth = l.strokeWidth; p.strokeJoin = Paint.Join.ROUND; p.color = l.stroke
                         c.drawText(line, x, y, p)
                     }
-                    p.style = Paint.Style.FILL
-                    p.color = fill
+                    p.style = Paint.Style.FILL; p.color = l.fill
                     c.drawText(line, x, y, p)
                 }
             }
@@ -142,35 +151,28 @@ object LayerRenderer {
                 val b = l.bitmap ?: return
                 val dst = RectF(-l.w / 2, -l.h / 2, l.w / 2, l.h / 2)
                 val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                if (shadowPass) {
-                    p.color = fill
-                    c.drawRect(dst, p)
-                } else {
-                    if (!l.filter.isIdentity) p.colorFilter = ColorMatrixColorFilter(l.filter.toColorMatrix())
-                    c.drawBitmap(b, null, dst, p)
-                }
+                if (!l.filter.isIdentity) p.colorFilter = ColorMatrixColorFilter(l.filter.toColorMatrix())
+                c.drawBitmap(b, null, dst, p)
+            }
+            LayerType.SOLID3D -> {
+                val b = solidBitmap(l, detail) ?: return
+                c.drawBitmap(b, null, RectF(-l.w / 2, -l.h / 2, l.w / 2, l.h / 2), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
             }
             else -> {
                 val path = shapePath(l)
                 val open = l.type == LayerType.LINE || l.type == LayerType.PATH
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                if (!open) {
-                    p.style = Paint.Style.FILL
-                    p.color = fill
-                    c.drawPath(path, p)
-                }
+                if (!open) { p.style = Paint.Style.FILL; p.color = l.fill; c.drawPath(path, p) }
                 val sw = if (open) max(l.strokeWidth, 1f) else l.strokeWidth
                 if (sw > 0f) {
-                    p.style = Paint.Style.STROKE
-                    p.strokeWidth = sw
-                    p.strokeJoin = Paint.Join.ROUND
-                    p.strokeCap = Paint.Cap.ROUND
-                    p.color = stroke
+                    p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND; p.color = l.stroke
                     c.drawPath(path, p)
                 }
             }
         }
     }
+
+    private fun Color_alpha(c: Int) = c ushr 24
 
     fun drawSelection(c: Canvas, l: Layer, viewScale: Float) {
         c.save()
@@ -180,9 +182,10 @@ object LayerRenderer {
         val k = viewScale * l.scale
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = 0xFF2196F3.toInt()
-            strokeWidth = 3f / k
+            color = 0xFFFFFFFF.toInt()
+            strokeWidth = 2.5f / k
             pathEffect = DashPathEffect(floatArrayOf(12f / k, 8f / k), 0f)
+            setShadowLayer(0f, 0f, 0f, 0)
         }
         val hw = max(l.w, 40f) / 2 + 6f / k
         val hh = max(l.h, 40f) / 2 + 6f / k
@@ -191,6 +194,7 @@ object LayerRenderer {
     }
 
     fun hit(l: Layer, px: Float, py: Float): Boolean {
+        if (l.type == LayerType.GROUP) return false
         val a = Math.toRadians(l.rotation.toDouble())
         val dx = px - l.x
         val dy = py - l.y

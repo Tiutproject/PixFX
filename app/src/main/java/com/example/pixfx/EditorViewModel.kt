@@ -15,7 +15,17 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pixfx.data.DafontRepository
-import com.example.pixfx.data.ExportFormat
+import com.example.pixfx.data.ExportOptions
+import com.example.pixfx.data.ExportResult
+import com.example.pixfx.engine.Effect
+import com.example.pixfx.engine.EffectKind
+import com.example.pixfx.engine.Preset
+import com.example.pixfx.engine.Solid3D
+import com.example.pixfx.engine.Solid3DKind
+import com.example.pixfx.engine.Solid3DSpec
+import com.example.pixfx.model.Compositor
+import com.example.pixfx.model.GroupType
+import androidx.compose.runtime.mutableIntStateOf
 import com.example.pixfx.data.Exporter
 import com.example.pixfx.data.InstalledFont
 import com.example.pixfx.model.EditorState
@@ -52,6 +62,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var canUndo by mutableStateOf(false); private set
     var canRedo by mutableStateOf(false); private set
     var messageRes by mutableStateOf<Int?>(null)
+    /** Naik setiap kali raster latar selesai -> kanvas menggambar ulang. */
+    var renderTick by mutableIntStateOf(0); private set
+    private var clipboard: List<Layer> = emptyList()
+    var hasClipboard by mutableStateOf(false); private set
+    var exporting by mutableStateOf(false); private set
+
+    init { Compositor.onInvalidate = { renderTick++ } }
 
     val fontRepo = DafontRepository(app)
     val store = ProjectStore(app)
@@ -136,7 +153,47 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 
-    fun addImage(uri: Uri) {
+    fun addShapePath(name: String, d: String, color: Int, sides: Float = 1f) {
+        val s = state
+        add(Layer(id = nextId++, type = LayerType.SHAPE, name = name, x = s.docW / 2f, y = s.docH / 2f, w = 420f, h = 420f * sides,
+            fill = color, stroke = Color.BLACK, strokeWidth = 0f, pathData = d))
+    }
+
+    fun addImage(uri: Uri) = addImages(listOf(uri))
+
+    fun addImages(uris: List<Uri>) {
+        viewModelScope.launch {
+            for (uri in uris) {
+                val bmp = withContext(Dispatchers.IO) { runCatching { decode(uri) }.getOrNull() }
+                if (bmp == null) { messageRes = R.string.import_failed; continue }
+                val s = state
+                val fit = min(s.docW * 0.9f / bmp.width, s.docH * 0.9f / bmp.height)
+                add(Layer(id = nextId++, type = LayerType.IMAGE, name = "Photo", x = s.docW / 2f, y = s.docH / 2f,
+                    w = bmp.width * fit, h = bmp.height * fit, bitmap = bmp))
+            }
+        }
+    }
+
+    /** Dari beranda: buat proyek baru berukuran sama dengan foto pertama, lalu masukkan semua foto sebagai layer. */
+    fun createFromImages(uris: List<Uri>, onReady: () -> Unit) {
+        viewModelScope.launch {
+            val bmps = withContext(Dispatchers.IO) { uris.mapNotNull { runCatching { decode(it) }.getOrNull() } }
+            if (bmps.isEmpty()) { messageRes = R.string.import_failed; return@launch }
+            val first = bmps.first()
+            val k = min(1f, 4096f / max(first.width, first.height))
+            val dw = (first.width * k).toInt(); val dh = (first.height * k).toInt()
+            val layers = bmps.mapIndexed { i, b ->
+                val fit = if (i == 0) dw / b.width.toFloat() else min(dw * 0.8f / b.width, dh * 0.8f / b.height)
+                Layer(id = i + 1L, type = LayerType.IMAGE, name = "Photo ${i + 1}", x = dw / 2f, y = dh / 2f, w = b.width * fit, h = b.height * fit, bitmap = b)
+            }
+            val st = EditorState(layers = layers, docW = dw, docH = dh)
+            val name = ctxString(R.string.untitled) + " " + (projects.size + 1)
+            val id = withContext(Dispatchers.IO) { store.create(name, st) }
+            enter(id, name, st); onReady()
+        }
+    }
+
+    private fun addImageLegacy(uri: Uri) {
         viewModelScope.launch {
             val bmp = withContext(Dispatchers.IO) { runCatching { decode(uri) }.getOrNull() } ?: run {
                 messageRes = R.string.save_failed; return@launch
@@ -153,7 +210,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / sample > 3072) sample *= 2
         val bmp = cr.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return null
@@ -190,35 +247,170 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- seleksi & transformasi ----------
+    private fun topAncestor(l: Layer): Layer {
+        var cur = l
+        while (cur.parentId != null) cur = state.layers.firstOrNull { it.id == cur.parentId } ?: break
+        return cur
+    }
+
+    private fun hiddenByAncestor(l: Layer): Boolean {
+        var cur: Layer? = l
+        while (cur != null) { if (!cur.visible) return true; cur = cur.parentId?.let { pid -> state.layers.firstOrNull { it.id == pid } } }
+        return false
+    }
+
     fun pickAt(x: Float, y: Float) {
-        val hit = state.layers.lastOrNull { it.visible && LayerRenderer.hit(it, x, y) }
-        state = state.copy(selectedId = hit?.id)
+        val hit = state.layers.lastOrNull { !hiddenByAncestor(it) && LayerRenderer.hit(it, x, y) }
+        state = state.copy(selectedId = hit?.let { topAncestor(it).id })
     }
 
     fun select(id: Long) { state = state.copy(selectedId = id) }
 
     fun transformSelected(dx: Float, dy: Float, zoom: Float, rotDeg: Float) {
+        val sel = state.selected ?: return
+        if (sel.locked) return
+        if (sel.type == LayerType.GROUP) {
+            if (pending == null) pending = state
+            val ids = state.descendantsOf(sel.id).map { it.id }.toSet()
+            val a = Math.toRadians(rotDeg.toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+            state = state.copy(layers = state.layers.map { l ->
+                when {
+                    l.id == sel.id -> l.copy(x = l.x + dx, y = l.y + dy)
+                    l.id in ids -> {
+                        val rx = (l.x - sel.x) * zoom; val ry = (l.y - sel.y) * zoom
+                        l.copy(x = sel.x + rx * ca - ry * sa + dx, y = sel.y + rx * sa + ry * ca + dy,
+                            scale = (l.scale * zoom).coerceIn(0.05f, 20f), rotation = l.rotation + rotDeg)
+                    }
+                    else -> l
+                }
+            })
+            return
+        }
         live { it.copy(x = it.x + dx, y = it.y + dy, scale = (it.scale * zoom).coerceIn(0.05f, 20f), rotation = it.rotation + rotDeg) }
     }
 
-    fun deleteSelected() { val id = state.selectedId ?: return
-        mutate { it.copy(layers = it.layers.filter { l -> l.id != id }, selectedId = null) } }
+    /** Salin [root] beserta seluruh turunannya dengan ID baru. */
+    private fun cloneTree(root: Layer, source: List<Layer>, dx: Float, dy: Float, parent: Long?): List<Layer> {
+        val newId = nextId++
+        val head = root.copy(id = newId, parentId = parent, x = root.x + dx, y = root.y + dy, name = root.name)
+        val kids = source.filter { it.parentId == root.id }.flatMap { cloneTree(it, source, dx, dy, newId) }
+        return listOf(head) + kids
+    }
 
-    fun duplicateSelected() { val l = state.selected ?: return
-        val copy = l.copy(id = nextId++, x = l.x + 40f, y = l.y + 40f)
-        mutate { it.copy(layers = it.layers + copy, selectedId = copy.id) } }
+    fun deleteSelected() {
+        val sel = state.selected ?: return
+        val ids = (state.descendantsOf(sel.id).map { it.id } + sel.id).toSet()
+        mutate { it.copy(layers = it.layers.filter { l -> l.id !in ids }, selectedId = null) }
+    }
+
+    fun duplicateSelected() {
+        val l = state.selected ?: return
+        val copy = cloneTree(l, state.layers, 40f, 40f, l.parentId)
+        mutate { it.copy(layers = it.layers + copy, selectedId = copy.first().id) }
+    }
+
+    fun copySelected() {
+        val l = state.selected ?: return
+        clipboard = listOf(l) + state.descendantsOf(l.id)
+        hasClipboard = true
+    }
+
+    fun pasteLayer() {
+        if (clipboard.isEmpty()) return
+        val root = clipboard.first()
+        val copy = cloneTree(root, clipboard, 30f, 30f, null)
+        mutate { it.copy(layers = it.layers + copy, selectedId = copy.first().id) }
+    }
+
+    fun renameLayer(id: Long, name: String) {
+        if (name.isBlank()) return
+        mutate { s -> s.copy(layers = s.layers.map { if (it.id == id) it.copy(name = name.trim()) else it }) }
+    }
+
+    fun toggleLock(id: Long) = mutate { s -> s.copy(layers = s.layers.map { if (it.id == id) it.copy(locked = !it.locked) else it }) }
 
     fun moveOrder(delta: Int) {
-        val i = state.layers.indexOfFirst { it.id == state.selectedId }
+        val sel = state.selected ?: return
+        val sibs = state.layers.filter { it.parentId == sel.parentId }
+        val i = sibs.indexOfFirst { it.id == sel.id }
         val j = i + delta
-        if (i < 0 || j !in state.layers.indices) return
-        mutate { s -> s.copy(layers = s.layers.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }) }
+        if (i < 0 || j !in sibs.indices) return
+        val a = state.layers.indexOfFirst { it.id == sel.id }
+        val b = state.layers.indexOfFirst { it.id == sibs[j].id }
+        mutate { s -> s.copy(layers = s.layers.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }) }
     }
+
+    // ---------- grup & mask ----------
+    fun groupSelected(type: GroupType) {
+        val sel = state.selected ?: return
+        val g = Layer(id = nextId++, type = LayerType.GROUP, name = when (type) {
+            GroupType.NORMAL -> "Group"; GroupType.MASK_ON -> "Mask On Group"; GroupType.MASK_OFF -> "Mask Off Group" },
+            x = sel.x, y = sel.y, w = sel.w, h = sel.h, parentId = sel.parentId, groupType = type)
+        mutate { s ->
+            val idx = s.layers.indexOfFirst { it.id == sel.id }
+            val list = s.layers.toMutableList()
+            list[idx] = sel.copy(parentId = g.id)
+            list.add(idx, g)
+            s.copy(layers = list, selectedId = g.id)
+        }
+    }
+
+    fun setGroupType(id: Long, type: GroupType) = mutate { s -> s.copy(layers = s.layers.map { if (it.id == id) it.copy(groupType = type) else it }) }
+
+    /** Pindahkan layer ke dalam grup (di atas anak lain, jadi anak pertama tetap menjadi mask) atau keluar (null). */
+    fun setParent(layerId: Long, groupId: Long?) {
+        val l = state.layers.firstOrNull { it.id == layerId } ?: return
+        if (groupId != null && (groupId == layerId || state.descendantsOf(layerId).any { it.id == groupId })) return
+        mutate { s ->
+            val list = s.layers.filter { it.id != layerId }.toMutableList()
+            val moved = l.copy(parentId = groupId)
+            val at = if (groupId == null) list.size else {
+                val last = list.indexOfLast { it.parentId == groupId || it.id == groupId }
+                last + 1
+            }
+            list.add(at.coerceIn(0, list.size), moved)
+            s.copy(layers = list)
+        }
+    }
+
+    fun ungroupSelected() {
+        val g = state.selected ?: return
+        if (g.type != LayerType.GROUP) return
+        mutate { s -> s.copy(layers = s.layers.filter { it.id != g.id }.map { if (it.parentId == g.id) it.copy(parentId = g.parentId) else it }, selectedId = null) }
+    }
+
+    // ---------- efek ----------
+    fun addEffect(kind: EffectKind) = change { it.copy(effects = it.effects + Effect(nextId++, kind)) }
+    fun addPreset(p: Preset) = change { it.copy(effects = it.effects + p.build { nextId++ }) }
+    fun updateEffect(id: Long, f: (Effect) -> Effect) = live { it.copy(effects = it.effects.map { e -> if (e.id == id) f(e) else e }) }
+    fun toggleEffect(id: Long) = change { it.copy(effects = it.effects.map { e -> if (e.id == id) e.copy(enabled = !e.enabled) else e }) }
+    fun removeEffect(id: Long) = change { it.copy(effects = it.effects.filter { e -> e.id != id }) }
+    fun moveEffect(id: Long, delta: Int) = change { l ->
+        val i = l.effects.indexOfFirst { it.id == id }; val j = i + delta
+        if (i < 0 || j !in l.effects.indices) l else l.copy(effects = l.effects.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t })
+    }
+
+    // ---------- objek 3D ----------
+    fun addSolid(kind: Solid3DKind) {
+        val s = state
+        add(Layer(id = nextId++, type = LayerType.SOLID3D, name = kind.title, x = s.docW / 2f, y = s.docH / 2f, w = 520f, h = 520f, solid = Solid3D.defaultFor(kind)))
+    }
+    fun updateSolid(f: (Solid3DSpec) -> Solid3DSpec) = live { it.copy(solid = f(it.solid ?: Solid3DSpec())) }
 
     fun toggleVisible(id: Long) = mutate { s -> s.copy(layers = s.layers.map { if (it.id == id) it.copy(visible = !it.visible) else it }) }
 
     fun setBackground(c: Int) = mutate { it.copy(background = c) }
-    fun setCanvas(w: Int, h: Int) = mutate { it.copy(docW = w, docH = h) }
+
+    /** Ubah ukuran kanvas. Jika [scaleContent], isi diskalakan seragam dan dipusatkan agar tetap utuh. */
+    fun setCanvas(w: Int, h: Int, scaleContent: Boolean = true) = mutate { s ->
+        val nw = w.coerceIn(16, 8192); val nh = h.coerceIn(16, 8192)
+        if (!scaleContent) s.copy(docW = nw, docH = nh) else {
+            val f = min(nw / s.docW.toFloat(), nh / s.docH.toFloat())
+            s.copy(docW = nw, docH = nh, layers = s.layers.map { l ->
+                l.copy(x = (l.x - s.docW / 2f) * f + nw / 2f, y = (l.y - s.docH / 2f) * f + nh / 2f, scale = l.scale * f)
+            })
+        }
+    }
 
     // ---------- foto ----------
     fun setFilter(f: (ImageFilter) -> ImageFilter) = live { it.copy(filter = f(it.filter)) }
@@ -372,11 +564,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- ekspor ----------
-    fun export(format: ExportFormat) {
+    fun exportWith(o: ExportOptions, onDone: (ExportResult?) -> Unit) {
         val snapshot = state
+        exporting = true
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { Exporter.save(getApplication<Application>(), snapshot, format) }.isSuccess }
-            messageRes = if (ok) R.string.saved else R.string.save_failed
+            val r = withContext(Dispatchers.IO) { runCatching { Exporter.save(getApplication<Application>(), snapshot, o) }.getOrNull() }
+            exporting = false
+            messageRes = if (r != null) R.string.saved else R.string.save_failed
+            onDone(r)
         }
     }
 }

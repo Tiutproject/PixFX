@@ -1,11 +1,23 @@
 package com.example.pixfx.model
 
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.PointF
+import com.example.pixfx.engine.Effect
+import com.example.pixfx.engine.Solid3DSpec
 
-enum class LayerType { TEXT, RECT, ELLIPSE, STAR, LINE, PATH, IMAGE, SHAPE }
+enum class LayerType { TEXT, RECT, ELLIPSE, STAR, LINE, PATH, IMAGE, SHAPE, GROUP, SOLID3D }
+
+enum class GroupType { NORMAL, MASK_ON, MASK_OFF }
+
+enum class Blend(val title: String, val mode: BlendMode?) {
+    NORMAL("Normal", null), MULTIPLY("Multiply", BlendMode.MULTIPLY), SCREEN("Screen", BlendMode.SCREEN), OVERLAY("Overlay", BlendMode.OVERLAY),
+    DARKEN("Darken", BlendMode.DARKEN), LIGHTEN("Lighten", BlendMode.LIGHTEN), COLOR_DODGE("Color Dodge", BlendMode.COLOR_DODGE),
+    COLOR_BURN("Color Burn", BlendMode.COLOR_BURN), HARD_LIGHT("Hard Light", BlendMode.HARD_LIGHT), SOFT_LIGHT("Soft Light", BlendMode.SOFT_LIGHT),
+    DIFFERENCE("Difference", BlendMode.DIFFERENCE), EXCLUSION("Exclusion", BlendMode.EXCLUSION), ADD("Add", BlendMode.PLUS),
+}
 
 data class ImageFilter(
     val brightness: Float = 0f,   // -1..1
@@ -62,6 +74,12 @@ data class Layer(
     val textSize: Float = 120f,
     val bold: Boolean = false,
     val italic: Boolean = false,
+    val textAlign: Int = 0,            // 0 kiri, 1 tengah, 2 kanan
+    val letterSpacing: Float = 0f,     // em
+    val lineSpacing: Float = 1f,       // pengali tinggi baris
+    val textCaps: Int = 0,             // 0 normal, 1 HURUF BESAR, 2 huruf kecil, 3 Judul
+    val textBgColor: Int = 0,          // 0 = tanpa latar
+    val textBgPadding: Float = 20f,
     // path bebas (relatif terhadap pusat layer)
     val points: List<PointF> = emptyList(),
     // stiker vektor (path 0..100)
@@ -70,6 +88,25 @@ data class Layer(
     val bitmap: Bitmap? = null,
     val filter: ImageFilter = ImageFilter(),
     val visible: Boolean = true,
+    // sistem layer v2
+    val blend: Blend = Blend.NORMAL,
+    val locked: Boolean = false,
+    val parentId: Long? = null,
+    val groupType: GroupType = GroupType.NORMAL,
+    val effects: List<Effect> = emptyList(),
+    val solid: Solid3DSpec? = null,
+    // shadow
+    val shadowColor: Int = 0x99000000.toInt(),
+    val shadowBlur: Float = 12f,
+    val shadowDistance: Float = 10f,
+    val shadowAngle: Float = 45f,
+    val shadowSpread: Float = 0f,
+    // border (dari siluet)
+    val borderWidth: Float = 0f,
+    val borderColor: Int = Color.WHITE,
+    val borderOpacity: Float = 1f,
+    val borderBlur: Float = 0f,
+    val borderInside: Boolean = false,
 )
 
 data class EditorState(
@@ -80,4 +117,6 @@ data class EditorState(
     val background: Int = Color.WHITE,
 ) {
     val selected: Layer? get() = layers.firstOrNull { it.id == selectedId }
+    fun childrenOf(id: Long) = layers.filter { it.parentId == id }
+    fun descendantsOf(id: Long): List<Layer> = childrenOf(id).flatMap { listOf(it) + if (it.type == LayerType.GROUP) descendantsOf(it.id) else emptyList() }
 }
