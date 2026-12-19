@@ -282,21 +282,13 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onSettings: () -> 
 
 // ------------------------------------------------------------------ komponen
 
-/** Lencana logo: huruf P besar dengan "FX" kecil di sampingnya (hitam-putih, sama dengan ikon aplikasi). */
+/** Logo PixFX (ilustrasi resmi) untuk header beranda. */
 @Composable
 fun PixFXBadge(size: Dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(MaterialTheme.colorScheme.onBackground),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("P", color = MaterialTheme.colorScheme.background, fontSize = (size.value * 0.58f).sp, fontWeight = FontWeight.Black)
-            Text(
-                "FX", color = MaterialTheme.colorScheme.background, fontSize = (size.value * 0.2f).sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = (size.value * 0.12f).dp),
-            )
-        }
-    }
+    Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.pixfx_logo), contentDescription = "PixFX",
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * 0.24f)),
+    )
 }
 
 @Composable
