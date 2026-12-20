@@ -157,6 +157,7 @@ fun HomeScreen(vm: EditorViewModel, onOpenEditor: () -> Unit, onSettings: () -> 
                     PixFXBadge(44.dp)
                     Spacer(Modifier.width(12.dp))
                     Text("PixFX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                    Text("v" + appVersionName(ctx), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                         Icon(Icons.Default.FolderOpen, stringResource(R.string.open_project))

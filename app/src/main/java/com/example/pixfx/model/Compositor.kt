@@ -92,7 +92,7 @@ object Compositor {
         c.save()
         c.translate(l.x, l.y)
         c.rotate(l.rotation)
-        c.scale(l.scale / rs, l.scale / rs)
+        c.scale(l.scale / rs * (if (l.flipH) -1f else 1f), l.scale / rs * (if (l.flipV) -1f else 1f))
         c.drawBitmap(r.bmp, -r.bmp.width / 2f, -r.bmp.height / 2f, p)
         c.restore()
     }
@@ -110,7 +110,7 @@ object Compositor {
 
     private fun keyFor(l: Layer, rs: Float, all: List<Layer>, ctx: RenderCtx): String {
         val vis = l.copy(x = 0f, y = 0f, rotation = 0f, scale = 1f, opacity = 1f, blend = Blend.NORMAL, locked = false,
-            visible = true, name = "", parentId = null, groupType = GroupType.NORMAL).hashCode()
+            visible = true, name = "", parentId = null, groupType = GroupType.NORMAL, flipH = false, flipV = false).hashCode()
         var key = "${l.id}|${(rs * 1000).toInt()}|$vis"
         if (l.effects.any { it.enabled && it.kind == EffectKind.COPY_BACKGROUND }) {
             key += "|${l.x},${l.y},${l.rotation},${l.scale}|${all.takeWhile { it.id != l.id }.hashCode()}|${ctx.bg}|${ctx.docW}x${ctx.docH}"

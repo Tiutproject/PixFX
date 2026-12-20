@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import com.example.pixfx.R
 
+fun appVersionName(ctx: android.content.Context): String = runCatching {
+    val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+    "${pi.versionName} (${pi.longVersionCode})"
+}.getOrDefault("")
+
 @Composable
 fun SettingsDialog(themeMode: Int, onTheme: (Int) -> Unit, onDismiss: () -> Unit) {
     val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',')
@@ -37,7 +42,13 @@ fun SettingsDialog(themeMode: Int, onTheme: (Int) -> Unit, onDismiss: () -> Unit
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-        title = { Text(stringResource(R.string.settings)) },
+        title = {
+            Column {
+                Text(stringResource(R.string.settings))
+                Text(stringResource(R.string.app_version, appVersionName(androidx.compose.ui.platform.LocalContext.current)),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)

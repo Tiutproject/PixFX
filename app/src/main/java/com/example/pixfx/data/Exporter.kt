@@ -29,24 +29,38 @@ data class ExportOptions(
     val quality: Int = 95,
     val transparent: Boolean = true,     // hanya PNG/WebP
     val flattenColor: Int = Color.WHITE, // latar untuk JPG / bila transparansi dimatikan
+    val watermark: Boolean = false,
 )
 
 class ExportResult(val uri: Uri, val mime: String, val width: Int, val height: Int)
 
 object Exporter {
     /** Render penuh (sinkron, kualitas penuh). Dipakai ekspor dan thumbnail. */
-    fun render(s: EditorState, outW: Int, outH: Int, flatten: Int?): Bitmap {
+    fun render(s: EditorState, outW: Int, outH: Int, flatten: Int?, watermark: Boolean = false): Bitmap {
         val k = minOf(outW / s.docW.toFloat(), outH / s.docH.toFloat())
         val b = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         if (flatten != null) c.drawColor(flatten)
+        c.save()
         c.translate((outW - s.docW * k) / 2f, (outH - s.docH * k) / 2f)
         c.scale(k, k)
         val sc = c.saveLayer(0f, 0f, s.docW.toFloat(), s.docH.toFloat(), null)
         c.drawColor(s.background)
         Compositor.drawAll(c, s.layers, RenderCtx(s.docW, s.docH, s.background, false, k))
         c.restoreToCount(sc)
+        c.restore()
+        if (watermark) drawWatermark(c, outW, outH)
         return b
+    }
+
+    private fun drawWatermark(c: Canvas, w: Int, h: Int) {
+        val size = minOf(w, h) * 0.034f
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            color = 0xE6FFFFFF.toInt(); textAlign = android.graphics.Paint.Align.RIGHT
+            setShadowLayer(size * 0.18f, 0f, size * 0.06f, 0xAA000000.toInt())
+        }
+        c.drawText("PixFX", w - size, h - size, p)
     }
 
     fun render(s: EditorState, opaque: Boolean): Bitmap = render(s, s.docW, s.docH, if (opaque) Color.WHITE else null)
@@ -79,7 +93,7 @@ object Exporter {
                     ExportFormat.SVG -> out.write(SvgExporter.toSvg(s).toByteArray())
                     else -> {
                         val flatten = if (f == ExportFormat.JPG || !o.transparent) o.flattenColor else null
-                        val bmp = render(s, o.width, o.height, flatten)
+                        val bmp = render(s, o.width, o.height, flatten, o.watermark)
                         val fmt = when (f) {
                             ExportFormat.PNG -> Bitmap.CompressFormat.PNG
                             ExportFormat.JPG -> Bitmap.CompressFormat.JPEG

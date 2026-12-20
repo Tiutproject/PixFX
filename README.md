@@ -45,3 +45,10 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 - Impor galeri multi-pilih; Export: PNG/JPG/WebP/SVG, resolusi preset & custom, kualitas, Open/Share
 - Pengaturan proyek (nama, ukuran, skala isi, latar transparan), zoom/pan kanvas dengan papan catur transparansi
 - Animasi spring (tekan, pilih, tab, transisi layar) dengan dukungan reduced-motion
+
+## v1.3
+- Desain baru: tema biru navy + aksen biru elektrik (gelap/terang), ikon & logo PixFX resmi
+- Workspace: Batal / menu Kanvas / Selesai, baris undo-redo-zoom, tab Transformasi, Teks & Grafis, Sesuaikan, Hapus BG, Lapisan, Efek, 3D, toolbar bawah (Foto, Teks, Bentuk, Potong, Filter, Template, Lainnya), mode landscape
+- Handle seleksi (8 titik) yang bisa ditarik untuk mengubah skala; balik horizontal/vertikal non-destruktif
+- Layar Ekspor baru: pratinjau, format, kualitas, resolusi, watermark, bagikan setelah ekspor
+- Hapus BG: chroma key, luma key, haluskan/susutkan tepi (belum ada penghapusan otomatis berbasis AI)

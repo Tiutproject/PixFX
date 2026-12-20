@@ -33,6 +33,15 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Folder
@@ -310,12 +319,6 @@ private fun groupLabel(t: GroupType) = when (t) { GroupType.NORMAL -> R.string.g
 internal fun StyleExtras(vm: EditorViewModel, l: Layer) {
     val done = vm::commitLive
     var blendMenu by remember { mutableStateOf(false) }
-    val doc = vm.state
-    Section(stringResource(R.string.transform)) {
-        LabeledSlider("X", l.x, 0f..doc.docW.toFloat(), { v -> vm.live { it.copy(x = v) } }, done)
-        LabeledSlider("Y", l.y, 0f..doc.docH.toFloat(), { v -> vm.live { it.copy(y = v) } }, done)
-        LabeledSlider(stringResource(R.string.scale), l.scale, 0.05f..6f, { v -> vm.live { it.copy(scale = v) } }, done)
-    }
     Section(stringResource(R.string.blend_mode)) {
         Box {
             AssistChip(onClick = { blendMenu = true }, label = { Text(l.blend.title) })
@@ -411,7 +414,7 @@ internal fun EffectsPanel(vm: EditorViewModel, l: Layer) {
 }
 
 @Composable
-private fun EffectCard(vm: EditorViewModel, e: Effect, index: Int, count: Int) {
+internal fun EffectCard(vm: EditorViewModel, e: Effect, index: Int, count: Int) {
     var open by remember(e.id) { mutableStateOf(false) }
     val done = vm::commitLive
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -499,5 +502,117 @@ internal fun AddEffectSheet(vm: EditorViewModel, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+// ---------------------------------------------------------------- panel gaya desain baru
+
+@Composable
+internal fun SettingCard(title: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, collapsible: Boolean = false, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(true) }
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (title != null) Row(
+                Modifier.fillMaxWidth().then(if (collapsible) Modifier.springClick { open = !open } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) { Icon(icon, null, Modifier.size(22.dp)); Spacer(Modifier.width(10.dp)) }
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (collapsible) Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+            }
+            if (open || !collapsible) content()
+        }
+    }
+}
+
+@Composable
+internal fun StepSlider(
+    label: String, value: Float, range: ClosedFloatingPointRange<Float>, display: String, step: Float,
+    onChange: (Float) -> Unit, onDone: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, showPlus: Boolean = false,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(8.dp)) }
+        Text(label, Modifier.width(76.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Slider(value.coerceIn(range.start, range.endInclusive), onChange, Modifier.weight(1f), valueRange = range, onValueChangeFinished = onDone)
+        Box(Modifier.width(62.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
+            Text(display, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+        if (showPlus) PxIconButton(Icons.Default.Add, "+") { onChange((value + step).coerceAtMost(range.endInclusive)); onDone() }
+    }
+}
+
+private fun signed(v: Float) = (if (v > 0.5f) "+" else "") + v.toInt()
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TransformPanel(vm: EditorViewModel, l: Layer?) {
+    if (l == null) { Hint(R.string.select_layer); return }
+    val done = vm::commitLive
+    val doc = vm.state
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingCard(stringResource(R.string.transform), Icons.Default.OpenWith) {
+            StepSlider(stringResource(R.string.scale), l.scale * 100f, 5f..600f, "${(l.scale * 100).toInt()}%", 5f, { v -> vm.live { it.copy(scale = v / 100f) } }, done, showPlus = true)
+            StepSlider(stringResource(R.string.rotation), l.rotation, -180f..180f, "${l.rotation.toInt()}°", 1f, { v -> vm.live { it.copy(rotation = v) } }, done, showPlus = true)
+            StepSlider(stringResource(R.string.position_x), l.x - doc.docW / 2f, -doc.docW / 2f..doc.docW / 2f, "${(l.x - doc.docW / 2f).toInt()} px", 1f,
+                { v -> vm.live { it.copy(x = v + doc.docW / 2f) } }, done)
+            StepSlider(stringResource(R.string.position_y), l.y - doc.docH / 2f, -doc.docH / 2f..doc.docH / 2f, "${(l.y - doc.docH / 2f).toInt()} px", 1f,
+                { v -> vm.live { it.copy(y = v + doc.docH / 2f) } }, done)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = { vm.setFlip(!l.flipH, null) }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Default.SwapHoriz, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.flip_h), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+            }
+            androidx.compose.material3.OutlinedButton(onClick = { vm.setFlip(null, !l.flipV) }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Default.SwapVert, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.flip_v), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        androidx.compose.material3.FilledTonalButton(onClick = vm::resetTransform, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.reset_transform))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AdjustPanel(vm: EditorViewModel, l: Layer?, onCrop: () -> Unit) {
+    if (l == null || l.type != LayerType.IMAGE) { Hint(R.string.select_image_layer); return }
+    val f = l.filter
+    val done = vm::commitLive
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingCard(stringResource(R.string.adjust_photo), Icons.Default.Tune, collapsible = true) {
+            StepSlider(stringResource(R.string.brightness), f.brightness * 100f, -100f..100f, signed(f.brightness * 100f), 1f, { v -> vm.setFilter { it.copy(brightness = v / 100f) } }, done, Icons.Default.WbSunny)
+            StepSlider(stringResource(R.string.contrast), (f.contrast - 1f) * 100f, -100f..100f, signed((f.contrast - 1f) * 100f), 1f, { v -> vm.setFilter { it.copy(contrast = 1f + v / 100f) } }, done, Icons.Default.Contrast)
+            StepSlider(stringResource(R.string.saturation), (f.saturation - 1f) * 100f, -100f..100f, signed((f.saturation - 1f) * 100f), 1f, { v -> vm.setFilter { it.copy(saturation = 1f + v / 100f) } }, done, Icons.Default.WaterDrop)
+            androidx.compose.material3.FilledTonalButton(onClick = vm::resetFilter, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Default.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.reset_all))
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(f.grayscale, { vm.setFilter { it.copy(grayscale = !it.grayscale) }; done() }, { Text(stringResource(R.string.grayscale)) })
+            FilterChip(f.sepia, { vm.setFilter { it.copy(sepia = !it.sepia) }; done() }, { Text(stringResource(R.string.sepia)) })
+            AssistChip(onClick = { vm.transformBitmap(rotate90 = true, flipH = false) }, label = { Text(stringResource(R.string.rotate_90)) })
+            AssistChip(onClick = onCrop, label = { Text(stringResource(R.string.crop)) })
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RemoveBgPanel(vm: EditorViewModel, l: Layer?) {
+    if (l == null || l.type == LayerType.GROUP) { Hint(R.string.effects_select); return }
+    val kinds = setOf(com.example.pixfx.engine.EffectKind.CHROMA_KEY, com.example.pixfx.engine.EffectKind.LUMA_KEY,
+        com.example.pixfx.engine.EffectKind.SOFT_BORDER, com.example.pixfx.engine.EffectKind.MATTE_CHOKER)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.removebg_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { vm.addEffect(com.example.pixfx.engine.EffectKind.CHROMA_KEY) }, label = { Text(stringResource(R.string.removebg_chroma)) })
+            AssistChip(onClick = { vm.addEffect(com.example.pixfx.engine.EffectKind.LUMA_KEY) }, label = { Text(stringResource(R.string.removebg_luma)) })
+            AssistChip(onClick = { vm.addEffect(com.example.pixfx.engine.EffectKind.MATTE_CHOKER) }, label = { Text(stringResource(R.string.removebg_choke)) })
+            AssistChip(onClick = { vm.addEffect(com.example.pixfx.engine.EffectKind.SOFT_BORDER) }, label = { Text(stringResource(R.string.removebg_soft)) })
+        }
+        l.effects.forEachIndexed { i, e -> if (e.kind in kinds) EffectCard(vm, e, i, l.effects.size) }
+        Text(stringResource(R.string.removebg_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

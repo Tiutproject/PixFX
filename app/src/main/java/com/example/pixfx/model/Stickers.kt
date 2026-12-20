@@ -12,6 +12,14 @@ object Stickers {
         VectorSticker("⚡", "M58 5 L20 55 H45 L38 95 L80 42 H55 Z", 0xFFFDD835.toInt()),
     )
 
+    val shapes = listOf(
+        VectorSticker("△", "M50 8 L94 88 H6 Z", 0xFF2563FF.toInt()),
+        VectorSticker("⬡", "M50 5 L90 27 L90 73 L50 95 L10 73 L10 27 Z", 0xFF2563FF.toInt()),
+        VectorSticker("⬠", "M50 5 L95 38 L78 92 L22 92 L5 38 Z", 0xFF2563FF.toInt()),
+        VectorSticker("◇", "M50 4 L94 50 L50 96 L6 50 Z", 0xFF2563FF.toInt()),
+        VectorSticker("✚", "M38 6 H62 V38 H94 V62 H62 V94 H38 V62 H6 V38 H38 Z", 0xFF2563FF.toInt()),
+    )
+
     val emojis = listOf(
         "😀", "😂", "😍", "😎", "🥳", "😭", "😡", "🤔", "👍", "👏", "🙏", "💪",
         "❤️", "🔥", "✨", "🎉", "🎁", "🌟", "💯", "🌈", "☀️", "🌙", "🌸", "🍕",

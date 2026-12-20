@@ -105,6 +105,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.ui.graphics.toArgb
 import com.example.pixfx.model.Compositor
 import com.example.pixfx.model.RenderCtx
+import kotlin.math.hypot
 import kotlin.math.min
 
 private class Viewport(val scale: Float, val ox: Float, val oy: Float) {
@@ -118,109 +119,7 @@ private fun viewport(w: Float, h: Float, docW: Int, docH: Int, zoom: Float = 1f,
     return Viewport(sc, (w - docW * sc) / 2 + panX, (h - docH * sc) / 2 + panY)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenSettings: () -> Unit) {
-    val ctx = LocalContext.current
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) vm.addImages(uris) }
-    val view = remember { ViewState() }
-    var showExport by remember { mutableStateOf(false) }
-    var showProject by remember { mutableStateOf(false) }
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::saveProject) }
-    var tab by rememberSaveable { mutableStateOf(0) }
-    var moreMenu by remember { mutableStateOf(false) }
-    val snack = remember { SnackbarHostState() }
-
-    LaunchedEffect(vm.messageRes) {
-        vm.messageRes?.let { snack.showSnackbar(ctx.getString(it)); vm.messageRes = null }
-    }
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        topBar = {
-            TopAppBar(
-                title = { Text(vm.currentName.ifBlank { stringResource(R.string.app_name) }, maxLines = 1) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = {
-                    IconButton(onClick = vm::undo, enabled = vm.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) }
-                    IconButton(onClick = vm::redo, enabled = vm.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
-                    TextButton(onClick = { view.fit() }) { Text("${(view.zoom * 100).toInt()}%", maxLines = 1) }
-                    IconButton(onClick = { showProject = true }) { Icon(Icons.Default.Settings, stringResource(R.string.project_settings)) }
-                    IconButton(onClick = { showExport = true }) { Icon(Icons.Default.Share, stringResource(R.string.export)) }
-                    Box {
-                        IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
-                        DropdownMenu(moreMenu, { moreMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.save_project)) }, onClick = { moreMenu = false; saveLauncher.launch("project.vpx") })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { moreMenu = false; onOpenSettings() })
-                        }
-                    }
-                },
-            )
-        },
-    ) { pad ->
-        val pickImage = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        if (landscape) {
-            Row(Modifier.padding(pad).fillMaxSize()) {
-                EditorCanvas(vm, view, Modifier.weight(1f).fillMaxHeight())
-                ToolPanel(vm, tab, { tab = it }, Modifier.width(360.dp).fillMaxHeight(), onOpenFonts, pickImage)
-            }
-        } else {
-            Column(Modifier.padding(pad).fillMaxSize()) {
-                EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
-                ToolPanel(vm, tab, { tab = it }, Modifier.fillMaxWidth().height(300.dp), onOpenFonts, pickImage)
-            }
-        }
-    }
-    if (showExport) ExportSheet(vm) { showExport = false }
-    if (showProject) ProjectSettingsSheet(vm) { showProject = false }
-}
-
-@Composable
-private fun ToolPanel(vm: EditorViewModel, tab: Int, onTab: (Int) -> Unit, modifier: Modifier, onOpenFonts: () -> Unit, pickImage: () -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-    Column(Modifier.fillMaxSize()) {
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp, containerColor = Color.Transparent) {
-            listOf(R.string.tab_add, R.string.tab_stickers, R.string.tab_props, R.string.tab_image, R.string.tab_layers, R.string.tab_effects, R.string.tab_3d).forEachIndexed { i, r ->
-                Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(stringResource(r), Modifier.bounceWhen(tab == i)) })
-            }
-        }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)) {
-            val sel = vm.state.selected
-            when (tab) {
-                0 -> AddPanel(vm, pickImage)
-                1 -> StickersPanel(vm)
-                2 -> if (sel == null) Hint(R.string.select_layer) else PropsPanel(vm, sel, onOpenFonts)
-                3 -> if (sel?.type != LayerType.IMAGE) Hint(R.string.select_image_layer) else PhotoPanel(vm, sel)
-                4 -> LayersPanel(vm)
-                5 -> if (sel == null || sel.type == LayerType.GROUP) Hint(R.string.effects_select) else EffectsPanel(vm, sel)
-                6 -> SolidPanel(vm, sel)
-            }
-        }
-    }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun StickersPanel(vm: EditorViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.stickers_vector), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stickers.vectors.forEach { v ->
-                AssistChip(onClick = { vm.addVectorSticker(v) }, label = { Text(v.label, fontSize = 22.sp) })
-            }
-        }
-        Text(stringResource(R.string.stickers_emoji), style = MaterialTheme.typography.labelLarge)
-        FlowRow {
-            Stickers.emojis.forEach { e ->
-                Text(e, fontSize = 32.sp, modifier = Modifier.clickable { vm.addEmoji(e) }.padding(6.dp))
-            }
-        }
-    }
-}
-
-private class ViewState {
+internal class ViewState {
     var zoom by mutableStateOf(1f)
     var panX by mutableStateOf(0f)
     var panY by mutableStateOf(0f)
@@ -228,7 +127,7 @@ private class ViewState {
 }
 
 @Composable
-private fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifier) {
+internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifier) {
     val checkA = MaterialTheme.colorScheme.surfaceContainerHighest.toArgb()
     val checkB = MaterialTheme.colorScheme.surfaceContainer.toArgb()
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
@@ -247,6 +146,19 @@ private fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifie
                         vm.penEnd()
                     } else {
                         val p0 = vp.toDoc(down.position)
+                        val sel0 = vm.state.selected
+                        if (sel0 != null && !sel0.locked && LayerRenderer.handleAt(sel0, p0.x, p0.y, vp.scale)) {
+                            // tarik handle -> ubah skala layer terhadap pusatnya
+                            val d0 = hypot(p0.x - sel0.x, p0.y - sel0.y).coerceAtLeast(1f); val s0 = sel0.scale
+                            do {
+                                val ev = awaitPointerEvent()
+                                ev.changes.firstOrNull()?.let { ch ->
+                                    if (ch.positionChanged()) { val q = vp.toDoc(ch.position); vm.setScaleLive(s0 * hypot(q.x - sel0.x, q.y - sel0.y) / d0); ch.consume() }
+                                }
+                            } while (ev.changes.any { it.pressed })
+                            vm.commitLive()
+                            return@awaitEachGesture
+                        }
                         vm.pickAt(p0.x, p0.y)
                         val layerMode = vm.state.selected?.let { !it.locked } == true
                         val center = Offset(size.width / 2f, size.height / 2f)
@@ -299,7 +211,7 @@ private fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifie
                 }
                 c.restoreToCount(sc)
                 s.selected?.let { sel ->
-                    if (sel.type == LayerType.GROUP) s.descendantsOf(sel.id).forEach { LayerRenderer.drawSelection(c, it, vp.scale) }
+                    if (sel.type == LayerType.GROUP) s.descendantsOf(sel.id).forEach { LayerRenderer.drawSelection(c, it, vp.scale, handles = false) }
                     else LayerRenderer.drawSelection(c, sel, vp.scale)
                 }
                 c.restore()
@@ -312,36 +224,7 @@ private fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddPanel(vm: EditorViewModel, pickImage: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = vm::addText, label = { Text(stringResource(R.string.text)) })
-            AssistChip(onClick = { vm.addShape(LayerType.RECT) }, label = { Text(stringResource(R.string.rectangle)) })
-            AssistChip(onClick = { vm.addShape(LayerType.ELLIPSE) }, label = { Text(stringResource(R.string.ellipse)) })
-            AssistChip(onClick = { vm.addShape(LayerType.STAR) }, label = { Text(stringResource(R.string.star)) })
-            AssistChip(onClick = { vm.addShape(LayerType.LINE) }, label = { Text(stringResource(R.string.line)) })
-            AssistChip(onClick = pickImage, label = { Text(stringResource(R.string.add_image)) })
-            FilterChip(selected = vm.tool == Tool.PEN, onClick = { vm.tool = if (vm.tool == Tool.PEN) Tool.SELECT else Tool.PEN },
-                label = { Text(stringResource(R.string.pen)) })
-        }
-        if (vm.tool == Tool.PEN) {
-            ColorRow(stringResource(R.string.stroke), vm.penColor, { vm.penColor = it }, {})
-            LabeledSlider(stringResource(R.string.stroke_width), vm.penWidth, 1f..80f, { vm.penWidth = it }, {})
-        }
-        Text(stringResource(R.string.canvas_size), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("1:1" to (1080 to 1080), "9:16" to (1080 to 1920), "16:9" to (1920 to 1080), "4:5" to (1080 to 1350)).forEach { (label, wh) ->
-                FilterChip(selected = vm.state.docW == wh.first && vm.state.docH == wh.second,
-                    onClick = { vm.setCanvas(wh.first, wh.second) }, label = { Text(label) })
-            }
-        }
-        ColorRow(stringResource(R.string.background), vm.state.background, { vm.setBackground(it) }, {}, allowTransparent = true)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PropsPanel(vm: EditorViewModel, l: Layer, onFonts: () -> Unit) {
+internal fun PropsPanel(vm: EditorViewModel, l: Layer, onFonts: () -> Unit) {
     val done = vm::commitLive
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (l.type == LayerType.TEXT) {

@@ -153,6 +153,27 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 
+    fun addBasicShape(type: LayerType, w: Float, h: Float, corner: Float = 0f) {
+        val s = state
+        add(Layer(id = nextId++, type = type, name = type.name, x = s.docW / 2f, y = s.docH / 2f, w = w, h = h, fill = 0xFF2563FF.toInt(),
+            stroke = Color.WHITE, corner = corner, strokeWidth = if (type == LayerType.LINE) 14f else 0f))
+    }
+
+    fun setScaleLive(v: Float) = live { it.copy(scale = v.coerceIn(0.05f, 20f)) }
+
+    fun setFlip(h: Boolean?, v: Boolean?) = change { it.copy(flipH = h ?: it.flipH, flipV = v ?: it.flipV) }
+
+    fun resetTransform() = change { it.copy(rotation = 0f, scale = 1f, flipH = false, flipV = false, x = state.docW / 2f, y = state.docH / 2f) }
+
+    /** Ganti isi proyek dengan template (ukuran kanvas ikut template). */
+    fun applyTemplate(t: TemplateDef) {
+        val built = t.build(getApplication<Application>())
+        commitLive()
+        pushHistory(state)
+        state = built
+        nextId = (built.layers.maxOfOrNull { it.id } ?: 0L) + 1
+    }
+
     fun addShapePath(name: String, d: String, color: Int, sides: Float = 1f) {
         val s = state
         add(Layer(id = nextId++, type = LayerType.SHAPE, name = name, x = s.docW / 2f, y = s.docH / 2f, w = 420f, h = 420f * sides,

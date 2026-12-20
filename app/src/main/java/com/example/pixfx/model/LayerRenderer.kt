@@ -174,23 +174,39 @@ object LayerRenderer {
 
     private fun Color_alpha(c: Int) = c ushr 24
 
-    fun drawSelection(c: Canvas, l: Layer, viewScale: Float) {
+    private fun handlePoints(hw: Float, hh: Float) = listOf(
+        -hw to -hh, 0f to -hh, hw to -hh, hw to 0f, hw to hh, 0f to hh, -hw to hh, -hw to 0f)
+
+    /** Kotak seleksi putih + 8 handle bulat (seperti desain). */
+    fun drawSelection(c: Canvas, l: Layer, viewScale: Float, handles: Boolean = true) {
         c.save()
         c.translate(l.x, l.y)
         c.rotate(l.rotation)
         c.scale(l.scale, l.scale)
         val k = viewScale * l.scale
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = 0xFFFFFFFF.toInt()
-            strokeWidth = 2.5f / k
-            pathEffect = DashPathEffect(floatArrayOf(12f / k, 8f / k), 0f)
-            setShadowLayer(0f, 0f, 0f, 0)
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFFFFFFFF.toInt(); strokeWidth = 2f / k }
+        val hw = max(l.w, 40f) / 2 + 4f / k
+        val hh = max(l.h, 40f) / 2 + 4f / k
+        c.drawRect(-hw, -hh, hw, hh, line)
+        if (handles) {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF0A1020.toInt(); strokeWidth = 1.2f / k }
+            for ((x, y) in handlePoints(hw, hh)) { c.drawCircle(x, y, 6.5f / k, fill); c.drawCircle(x, y, 6.5f / k, rim) }
         }
-        val hw = max(l.w, 40f) / 2 + 6f / k
-        val hh = max(l.h, 40f) / 2 + 6f / k
-        c.drawRect(-hw, -hh, hw, hh, p)
         c.restore()
+    }
+
+    /** True bila titik dokumen (px,py) berada dekat salah satu handle layer terpilih. */
+    fun handleAt(l: Layer, px: Float, py: Float, viewScale: Float): Boolean {
+        if (l.type == LayerType.GROUP) return false
+        val a = Math.toRadians(l.rotation.toDouble())
+        val dx = px - l.x; val dy = py - l.y
+        val lx = (dx * cos(a) + dy * sin(a)).toFloat() / l.scale
+        val ly = (-dx * sin(a) + dy * cos(a)).toFloat() / l.scale
+        val k = viewScale * l.scale
+        val hw = max(l.w, 40f) / 2 + 4f / k; val hh = max(l.h, 40f) / 2 + 4f / k
+        val reach = 30f / k   // ~30 px layar
+        return handlePoints(hw, hh).any { (x, y) -> abs(lx - x) < reach && abs(ly - y) < reach }
     }
 
     fun hit(l: Layer, px: Float, py: Float): Boolean {

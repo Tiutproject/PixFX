@@ -8,36 +8,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFFFFFFF), onPrimary = Color(0xFF0B0B0C),
-    primaryContainer = Color(0xFF2E2E32), onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Color(0xFFD0D0D6), onSecondary = Color(0xFF0B0B0C),
-    secondaryContainer = Color(0xFF2E2E32), onSecondaryContainer = Color(0xFFFFFFFF),
-    background = Color(0xFF0B0B0C), onBackground = Color(0xFFF2F2F2),
-    surface = Color(0xFF0B0B0C), onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF1B1B1E), onSurfaceVariant = Color(0xFFA0A0A8),
-    surfaceContainerLowest = Color(0xFF080809), surfaceContainerLow = Color(0xFF121214),
-    surfaceContainer = Color(0xFF1A1A1D), surfaceContainerHigh = Color(0xFF242427),
-    surfaceContainerHighest = Color(0xFF2E2E32),
-    outline = Color(0xFF55555C), outlineVariant = Color(0xFF2E2E32),
+    primary = Color(0xFF2563FF), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF12306E), onPrimaryContainer = Color(0xFFDCE6FF),
+    secondary = Color(0xFF7FA4FF), onSecondary = Color(0xFF05070D),
+    secondaryContainer = Color(0xFF16223F), onSecondaryContainer = Color(0xFFDCE6FF),
+    background = Color(0xFF05070D), onBackground = Color(0xFFEAF0FF),
+    surface = Color(0xFF05070D), onSurface = Color(0xFFEAF0FF),
+    surfaceVariant = Color(0xFF0E1526), onSurfaceVariant = Color(0xFF8A94AD),
+    surfaceContainerLowest = Color(0xFF03050A), surfaceContainerLow = Color(0xFF0A0F1C),
+    surfaceContainer = Color(0xFF0E1526), surfaceContainerHigh = Color(0xFF141D33),
+    surfaceContainerHighest = Color(0xFF1B2744),
+    outline = Color(0xFF2A3555), outlineVariant = Color(0xFF18213A),
     error = Color(0xFFFF6B6B),
 )
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B0B0C), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE4E4E7), onPrimaryContainer = Color(0xFF0B0B0C),
-    secondary = Color(0xFF3A3A40), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE4E4E7), onSecondaryContainer = Color(0xFF0B0B0C),
-    background = Color(0xFFF6F6F7), onBackground = Color(0xFF0B0B0C),
-    surface = Color(0xFFF6F6F7), onSurface = Color(0xFF0B0B0C),
-    surfaceVariant = Color(0xFFEDEDEF), onSurfaceVariant = Color(0xFF5E5E66),
+    primary = Color(0xFF1F57F0), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Color(0xFF0A1B52),
+    secondary = Color(0xFF3B5BD9), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDCE6FF), onSecondaryContainer = Color(0xFF0A1B52),
+    background = Color(0xFFF2F5FC), onBackground = Color(0xFF0A1020),
+    surface = Color(0xFFF2F5FC), onSurface = Color(0xFF0A1020),
+    surfaceVariant = Color(0xFFE8EDF9), onSurfaceVariant = Color(0xFF5A647C),
     surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFEDEDEF), surfaceContainerHigh = Color(0xFFE4E4E7),
-    surfaceContainerHighest = Color(0xFFDADADE),
-    outline = Color(0xFF9A9AA2), outlineVariant = Color(0xFFDADADE),
+    surfaceContainer = Color(0xFFE8EDF9), surfaceContainerHigh = Color(0xFFDFE6F6),
+    surfaceContainerHighest = Color(0xFFD4DDF2),
+    outline = Color(0xFF9AA6C4), outlineVariant = Color(0xFFD4DDF2),
     error = Color(0xFFD32F2F),
 )
 
-/** themeMode: 0 = sistem, 1 = terang, 2 = gelap. Palet hitam-putih agar serasi dengan ikon. */
+/** themeMode: 0 = sistem, 1 = terang, 2 = gelap. Palet navy + biru elektrik, selaras dengan ikon PixFX. */
 @Composable
 fun AppTheme(themeMode: Int, content: @Composable () -> Unit) {
     val dark = when (themeMode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }

@@ -107,6 +107,8 @@ data class Layer(
     val borderOpacity: Float = 1f,
     val borderBlur: Float = 0f,
     val borderInside: Boolean = false,
+    val flipH: Boolean = false,
+    val flipV: Boolean = false,
 )
 
 data class EditorState(
