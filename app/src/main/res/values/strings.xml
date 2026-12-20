@@ -60,7 +60,7 @@
     <string name="select_layer">Select a layer on the canvas first.</string>
     <string name="select_image_layer">Select a photo layer first.</string>
     <string name="no_layers">No layers yet.</string>
-    <string name="fonts_title">Fonts from dafont.com</string>
+    <string name="fonts_title">Fonts</string>
     <string name="search_fonts">Search fonts</string>
     <string name="installed_fonts">Installed fonts</string>
     <string name="download">Download</string>
@@ -222,4 +222,20 @@
     <string name="tool_template">Template</string>
     <string name="zoom_fit">Fit to screen</string>
     <string name="app_version">Version %1$s</string>
+    <string name="fonts_tab_mine">My fonts</string>
+    <string name="fonts_tab_dafont">DaFont</string>
+    <string name="fonts_import">Import font file</string>
+    <string name="fonts_import_hint">Choose a TTF or OTF file, or a ZIP that contains fonts. Files are checked before they are installed.</string>
+    <string name="fonts_choose_file">Choose file</string>
+    <string name="fonts_import_ok">Font imported</string>
+    <string name="fonts_import_fail">This file is not a valid font</string>
+    <string name="fonts_installed_ok">Font installed</string>
+    <string name="fonts_use">Use</string>
+    <string name="fonts_empty">No fonts yet. Browse DaFont or import your own file.</string>
+    <string name="fonts_web_hint">Open a font page and tap Download. You will be asked to confirm before anything is saved.</string>
+    <string name="fonts_download_title">Download font?</string>
+    <string name="fonts_download_msg">Download \"%1$s\" from dafont.com and install it. Many fonts are free for personal use only: check the license on the font page.</string>
+    <string name="tab_layer_actions">Layer</string>
+    <string name="tap_layer_hint">Tap a layer on the canvas to edit it</string>
+    <string name="unlock_layer">Unlock</string>
 </resources>

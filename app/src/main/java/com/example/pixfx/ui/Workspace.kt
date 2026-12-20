@@ -7,7 +7,21 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import com.example.pixfx.engine.Solid3DKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -98,15 +112,32 @@ private fun ratioLabel(w: Int, h: Int): String {
     return if (a <= 32 && b <= 32) "$a:$b" else "$w×$h"
 }
 
-/** Workspace utama sesuai desain: bar atas, kanvas, baris zoom, tab panel, kartu panel, toolbar bawah. */
+/** Alat yang muncul untuk layer terpilih (mirip Alight Motion). */
+private enum class EditTool(val label: Int) {
+    TRANSFORM(R.string.tab_transform), STYLE(R.string.tab_text_graphics), ADJUST(R.string.tab_adjust), REMOVEBG(R.string.tab_removebg),
+    EFFECTS(R.string.tab_effects), SOLID(R.string.tab_3d), ACTIONS(R.string.tab_layer_actions),
+}
+
+private fun toolsFor(l: Layer): List<EditTool> = when (l.type) {
+    LayerType.GROUP -> listOf(EditTool.TRANSFORM, EditTool.ACTIONS)
+    LayerType.IMAGE -> listOf(EditTool.TRANSFORM, EditTool.ADJUST, EditTool.REMOVEBG, EditTool.STYLE, EditTool.EFFECTS, EditTool.ACTIONS)
+    LayerType.SOLID3D -> listOf(EditTool.TRANSFORM, EditTool.SOLID, EditTool.STYLE, EditTool.EFFECTS, EditTool.ACTIONS)
+    else -> listOf(EditTool.TRANSFORM, EditTool.STYLE, EditTool.EFFECTS, EditTool.ACTIONS)
+}
+
+/**
+ * Workspace: kanvas selebar mungkin. Strip alat + panel hanya muncul saat sebuah layer dipilih;
+ * daftar layer dibuka dari ikon di bar atas.
+ */
 @Composable
 fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Unit, onOpenSettings: () -> Unit) {
     val ctx = LocalContext.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val view = remember { ViewState() }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var activeTool by rememberSaveable { mutableStateOf<String?>(null) }
+    var showLayers by rememberSaveable { mutableStateOf(false) }
     var showExport by rememberSaveable { mutableStateOf(false) }
-    var sheet by rememberSaveable { mutableStateOf(0) }   // 0 -, 1 bentuk, 2 template, 3 lainnya, 4 pengaturan proyek, 5 filter
+    var sheet by rememberSaveable { mutableStateOf(0) }   // 0 -, 1 bentuk, 2 template, 3 lainnya, 4 pengaturan proyek, 5 filter, 6 objek 3D
     var showCrop by remember { mutableStateOf(false) }
     var pendingTemplate by remember { mutableStateOf<TemplateDef?>(null) }
     val snack = remember { SnackbarHostState() }
@@ -114,71 +145,95 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::saveProject) }
     LaunchedEffect(vm.messageRes) { vm.messageRes?.let { snack.showSnackbar(ctx.getString(it)); vm.messageRes = null } }
     val sel = vm.state.selected
+    val available = sel?.let { toolsFor(it) } ?: emptyList()
+    val shown = activeTool?.let { n -> runCatching { EditTool.valueOf(n) }.getOrNull() }?.takeIf { it in available }
 
     if (showExport) {
         BackHandler { showExport = false }
         ExportScreen(vm, onBack = { showExport = false }, onHome = onBack)
     } else {
+        BackHandler(enabled = showLayers) { showLayers = false }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snack) }) { pad ->
             val panel: @Composable () -> Unit = {
-                when (tab) {
-                    0 -> TransformPanel(vm, sel)
-                    1 -> if (sel == null) TextGraphicsStart(vm) { tab = 1 } else PropsPanel(vm, sel, onOpenFonts)
-                    2 -> AdjustPanel(vm, sel) { showCrop = true }
-                    3 -> RemoveBgPanel(vm, sel)
-                    4 -> LayersPanel(vm)
-                    5 -> if (sel == null || sel.type == LayerType.GROUP) Hint(R.string.effects_select) else EffectsPanel(vm, sel)
-                    else -> SolidPanel(vm, sel)
+                if (sel != null) when (shown) {
+                    EditTool.TRANSFORM -> TransformPanel(vm, sel)
+                    EditTool.STYLE -> PropsPanel(vm, sel, onOpenFonts)
+                    EditTool.ADJUST -> AdjustPanel(vm, sel) { showCrop = true }
+                    EditTool.REMOVEBG -> RemoveBgPanel(vm, sel)
+                    EditTool.EFFECTS -> EffectsPanel(vm, sel)
+                    EditTool.SOLID -> SolidPanel(vm, sel)
+                    EditTool.ACTIONS -> LayerActions(vm, sel)
+                    null -> {}
                 }
             }
-            val toolbar: @Composable () -> Unit = {
-                BottomToolbar(
-                    onPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    onText = { vm.addText(); tab = 1 },
-                    onShape = { sheet = 1 },
-                    onCrop = { if (sel?.type == LayerType.IMAGE) { showCrop = true } else { tab = 2 } },
-                    onFilter = { tab = 5; if (sel != null && sel.type != LayerType.GROUP) { sheet = 5 } },
-                    onTemplate = { sheet = 2 },
-                    onMore = { sheet = 3 },
-                )
+            val strip: @Composable () -> Unit = {
+                AnimatedVisibility(
+                    visible = sel != null,
+                    enter = slideInVertically(spring(dampingRatio = 0.6f, stiffness = 400f)) { it } + fadeIn(),
+                    exit = ExitTransition.None,
+                ) { ToolStrip(available, shown) { t -> activeTool = if (t == shown) null else t.name } }
             }
-            Column(Modifier.padding(pad).fillMaxSize()) {
-                TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 })
-                if (landscape) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
-                            EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
-                            if (vm.tool == Tool.PEN) PenBar(vm)
-                            ZoomRow(vm, view)
+            Box(Modifier.padding(pad).fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersOpen = showLayers, onLayers = { showLayers = !showLayers })
+                    if (landscape) {
+                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                            Column(Modifier.weight(1f).fillMaxHeight()) {
+                                EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
+                                if (vm.tool == Tool.PEN) PenBar(vm)
+                                ZoomRow(vm, view)
+                                strip()
+                            }
+                            AnimatedVisibility(
+                                visible = shown != null,
+                                enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
+                                exit = ExitTransition.None,
+                            ) { PanelCard(Modifier.width(350.dp).fillMaxHeight().padding(end = 12.dp), panel) }
                         }
-                        Column(Modifier.width(350.dp).fillMaxHeight().padding(end = 12.dp)) {
-                            TabsRow(tab) { tab = it }
-                            PanelCard(Modifier.weight(1f).fillMaxWidth(), panel)
+                    } else {
+                        EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
+                        if (vm.tool == Tool.PEN) PenBar(vm)
+                        ZoomRow(vm, view)
+                        strip()
+                        AnimatedVisibility(
+                            visible = shown != null,
+                            enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 2 } + fadeIn(),
+                            exit = ExitTransition.None,
+                        ) { PanelCard(Modifier.fillMaxWidth().height(250.dp), panel) }
+                        if (sel == null && vm.state.layers.isNotEmpty() && vm.tool != Tool.PEN) {
+                            Text(
+                                stringResource(R.string.tap_layer_hint), Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                } else {
-                    EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
-                    if (vm.tool == Tool.PEN) PenBar(vm)
-                    ZoomRow(vm, view)
-                    TabsRow(tab) { tab = it }
-                    PanelCard(Modifier.fillMaxWidth().height(248.dp), panel)
+                    BottomToolbar(
+                        onPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onText = { vm.addText(); activeTool = EditTool.STYLE.name },
+                        onShape = { sheet = 1 },
+                        onCrop = { if (sel?.type == LayerType.IMAGE) { showCrop = true } else { vm.messageRes = R.string.select_image_layer } },
+                        onFilter = { if (sel != null && sel.type != LayerType.GROUP) { sheet = 5 } else { vm.messageRes = R.string.effects_select } },
+                        onTemplate = { sheet = 2 },
+                        onMore = { sheet = 3 },
+                    )
                 }
-                toolbar()
+                LayersOverlay(vm, showLayers) { showLayers = false }
             }
         }
     }
 
     when (sheet) {
-        1 -> ShapesSheet(vm) { sheet = 0; tab = 1 }
+        1 -> ShapesSheet(vm) { sheet = 0; activeTool = EditTool.STYLE.name }
         2 -> TemplatesSheet(onPick = { pendingTemplate = it; sheet = 0 }, onDismiss = { sheet = 0 })
         3 -> MoreSheet(
             vm,
-            onShapes = { sheet = 1 }, onSolid = { tab = 6; sheet = 0 }, onFonts = { sheet = 0; onOpenFonts() },
+            onShapes = { sheet = 1 }, onSolid = { sheet = 6 }, onFonts = { sheet = 0; onOpenFonts() },
             onProject = { sheet = 4 }, onBackup = { sheet = 0; backup.launch("project.vpx") }, onSettings = { sheet = 0; onOpenSettings() },
             onDismiss = { sheet = 0 },
         )
         4 -> ProjectSettingsSheet(vm) { sheet = 0 }
-        5 -> AddEffectSheet(vm) { sheet = 0 }
+        5 -> AddEffectSheet(vm) { sheet = 0; activeTool = EditTool.EFFECTS.name }
+        6 -> SolidPickerSheet(vm, onPicked = { sheet = 0; activeTool = EditTool.SOLID.name }, onDismiss = { sheet = 0 })
     }
     val img = sel?.bitmap
     if (showCrop && img != null) CropDialog(img, { a, b, c, d -> vm.cropSelected(a, b, c, d); showCrop = false }, { showCrop = false })
@@ -196,20 +251,20 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
 // ---------------------------------------------------------------- bagian-bagian
 
 @Composable
-private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, onProject: () -> Unit) {
+private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, onProject: () -> Unit, layersOpen: Boolean, onLayers: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val s = vm.state
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.springClick(onClick = onBack).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Close, null, Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        Spacer(Modifier.weight(1f))
-        Box {
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.springClick { menu = true }) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${stringResource(R.string.canvas_edit)} · ${ratioLabel(s.docW, s.docH)}", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${stringResource(R.string.canvas_edit)} · ${ratioLabel(s.docW, s.docH)}", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
                 }
             }
@@ -220,11 +275,39 @@ private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, 
                 DropdownMenuItem(text = { Text(stringResource(R.string.project_settings)) }, onClick = { menu = false; onProject() })
             }
         }
-        Spacer(Modifier.weight(1f))
-        Button(onClick = onDone, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
+        PxIconButton(Icons.Default.Layers, stringResource(R.string.tab_layers), tint = if (layersOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) { onLayers() }
+        Button(onClick = onDone, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
             Icon(Icons.Default.Check, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.done), fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.done), fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** Daftar layer lengkap: turun dari atas saat ikon layer ditekan. */
+@Composable
+private fun LayersOverlay(vm: EditorViewModel, visible: Boolean, onClose: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
+        }
+        AnimatedVisibility(
+            visible, modifier = Modifier.align(Alignment.TopCenter),
+            enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { -it } + fadeIn(),
+            exit = slideOutVertically { -it } + fadeOut(),
+        ) {
+            Surface(
+                Modifier.padding(top = 64.dp).padding(horizontal = 10.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${stringResource(R.string.tab_layers)} (${vm.state.layers.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        PxIconButton(Icons.Default.Close, stringResource(R.string.close)) { onClose() }
+                    }
+                    Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { LayersPanel(vm) }
+                }
+            }
         }
     }
 }
@@ -253,21 +336,20 @@ private fun ZoomRow(vm: EditorViewModel, view: ViewState) {
 }
 
 @Composable
-private fun TabsRow(tab: Int, onTab: (Int) -> Unit) {
-    val labels = listOf(R.string.tab_transform, R.string.tab_text_graphics, R.string.tab_adjust, R.string.tab_removebg, R.string.tab_layers, R.string.tab_effects, R.string.tab_3d)
+private fun ToolStrip(tools: List<EditTool>, active: EditTool?, onPick: (EditTool) -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        labels.forEachIndexed { i, r ->
-            val on = i == tab
+        tools.forEach { t ->
+            val on = t == active
             Box(
-                Modifier.springClick { onTab(i) }.clip(RoundedCornerShape(14.dp))
+                Modifier.springClick { onPick(t) }.clip(RoundedCornerShape(14.dp))
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
-                    stringResource(r), Modifier.bounceWhen(on), maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
+                    stringResource(t.label), Modifier.bounceWhen(on), maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
                     color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -304,16 +386,6 @@ private fun BottomToolbar(onPhoto: () -> Unit, onText: () -> Unit, onShape: () -
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TextGraphicsStart(vm: EditorViewModel, onTab: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Hint(R.string.select_layer)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { vm.addText(); onTab() }, shape = RoundedCornerShape(14.dp)) { Text(stringResource(R.string.add_text)) }
         }
     }
 }
@@ -418,6 +490,24 @@ private fun MoreSheet(
             MoreRow(Icons.Default.Dashboard, stringResource(R.string.project_settings), 4) { onProject() }
             MoreRow(Icons.Default.Check, stringResource(R.string.save_project), 5) { onBackup() }
             MoreRow(Icons.Default.MoreHoriz, stringResource(R.string.settings), 6) { onSettings() }
+        }
+    }
+}
+
+@Composable
+private fun SolidPickerSheet(vm: EditorViewModel, onPicked: () -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.more_3d), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Solid3DKind.values().forEachIndexed { i, k ->
+                    Box(
+                        Modifier.staggerIn(i).springClick { vm.addSolid(k); onPicked() }.clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) { Text(k.title, fontWeight = FontWeight.Medium) }
+                }
+            }
         }
     }
 }

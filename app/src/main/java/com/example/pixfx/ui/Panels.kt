@@ -240,48 +240,62 @@ private fun LayerThumb(l: Layer) {
     }
 }
 
+/** Aksi untuk layer terpilih: duplikat, salin/tempel, ganti nama, urutan, hapus, grup & mask. */
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LayerActions(vm: EditorViewModel, sel: Layer) {
+    val s = vm.state
+    var renaming by remember { mutableStateOf<Layer?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AssistChip(onClick = vm::duplicateSelected, label = { Text(stringResource(R.string.duplicate)) })
+            AssistChip(onClick = vm::copySelected, label = { Text(stringResource(R.string.copy_layer)) })
+            AssistChip(onClick = vm::pasteLayer, enabled = vm.hasClipboard, label = { Text(stringResource(R.string.paste_layer)) })
+            AssistChip(onClick = { renaming = sel }, label = { Text(stringResource(R.string.rename)) })
+            AssistChip(onClick = { vm.moveOrder(1) }, label = { Text(stringResource(R.string.bring_forward)) })
+            AssistChip(onClick = { vm.moveOrder(-1) }, label = { Text(stringResource(R.string.send_backward)) })
+            AssistChip(onClick = { vm.toggleLock(sel.id) }, label = { Text(stringResource(if (sel.locked) R.string.unlock_layer else R.string.lock_layer)) })
+            AssistChip(onClick = vm::deleteSelected, label = { Text(stringResource(R.string.delete)) })
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (sel.type == LayerType.GROUP) {
+                GroupType.values().forEach { t -> FilterChip(sel.groupType == t, { vm.setGroupType(sel.id, t) }, { Text(stringResource(groupLabel(t))) }) }
+                AssistChip(onClick = vm::ungroupSelected, label = { Text(stringResource(R.string.ungroup)) })
+            } else {
+                GroupType.values().forEach { t -> AssistChip(onClick = { vm.groupSelected(t) }, label = { Text(stringResource(groupLabel(t))) }) }
+            }
+            if (sel.parentId != null) AssistChip(onClick = { vm.setParent(sel.id, null) }, label = { Text(stringResource(R.string.move_out)) })
+            val targets = s.layers.filter { it.type == LayerType.GROUP && it.id != sel.id && it.id != sel.parentId && s.descendantsOf(sel.id).none { d -> d.id == it.id } }
+            if (targets.isNotEmpty()) Box {
+                AssistChip(onClick = { menu = true }, label = { Text(stringResource(R.string.move_into)) })
+                DropdownMenu(menu, { menu = false }) {
+                    targets.forEach { g -> DropdownMenuItem(text = { Text(g.name) }, onClick = { menu = false; vm.setParent(sel.id, g.id) }) }
+                }
+            }
+        }
+        Text(stringResource(R.string.mask_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    renaming?.let { l ->
+        var name by remember(l.id) { mutableStateOf(l.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.rename)) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { vm.renameLayer(l.id, name); renaming = null }) { Text(stringResource(R.string.apply)) } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** Daftar seluruh layer (dibuka dari ikon di bar atas). */
 @Composable
 internal fun LayersPanel(vm: EditorViewModel) {
     val s = vm.state
-    val sel = s.selected
-    var renaming by remember { mutableStateOf<Layer?>(null) }
-    var menu by remember { mutableStateOf(false) }
-
     fun flat(parent: Long?, depth: Int): List<Pair<Layer, Int>> =
         s.layers.filter { it.parentId == parent }.asReversed().flatMap { listOf(it to depth) + if (it.type == LayerType.GROUP) flat(it.id, depth + 1) else emptyList() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (sel != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AssistChip(onClick = vm::duplicateSelected, label = { Text(stringResource(R.string.duplicate)) })
-                AssistChip(onClick = vm::copySelected, label = { Text(stringResource(R.string.copy_layer)) })
-                AssistChip(onClick = vm::pasteLayer, enabled = vm.hasClipboard, label = { Text(stringResource(R.string.paste_layer)) })
-                AssistChip(onClick = { renaming = sel }, label = { Text(stringResource(R.string.rename)) })
-                AssistChip(onClick = { vm.moveOrder(1) }, label = { Text(stringResource(R.string.bring_forward)) })
-                AssistChip(onClick = { vm.moveOrder(-1) }, label = { Text(stringResource(R.string.send_backward)) })
-                AssistChip(onClick = vm::deleteSelected, label = { Text(stringResource(R.string.delete)) })
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (sel.type == LayerType.GROUP) {
-                    GroupType.values().forEach { t ->
-                        FilterChip(sel.groupType == t, { vm.setGroupType(sel.id, t) }, { Text(stringResource(groupLabel(t))) })
-                    }
-                    AssistChip(onClick = vm::ungroupSelected, label = { Text(stringResource(R.string.ungroup)) })
-                } else {
-                    GroupType.values().forEach { t -> AssistChip(onClick = { vm.groupSelected(t) }, label = { Text(stringResource(groupLabel(t))) }) }
-                }
-                if (sel.parentId != null) AssistChip(onClick = { vm.setParent(sel.id, null) }, label = { Text(stringResource(R.string.move_out)) })
-                val targets = s.layers.filter { it.type == LayerType.GROUP && it.id != sel.id && it.id != sel.parentId && s.descendantsOf(sel.id).none { d -> d.id == it.id } }
-                if (targets.isNotEmpty()) Box {
-                    AssistChip(onClick = { menu = true }, label = { Text(stringResource(R.string.move_into)) })
-                    DropdownMenu(menu, { menu = false }) {
-                        targets.forEach { g -> DropdownMenuItem(text = { Text(g.name) }, onClick = { menu = false; vm.setParent(sel.id, g.id) }) }
-                    }
-                }
-            }
-            Text(stringResource(R.string.mask_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         if (s.layers.isEmpty()) { Hint(R.string.no_layers); return@Column }
         flat(null, 0).forEach { (l, depth) ->
             val shape = RoundedCornerShape(14.dp)
@@ -297,16 +311,6 @@ internal fun LayersPanel(vm: EditorViewModel) {
                 PxIconButton(if (l.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, stringResource(R.string.visible)) { vm.toggleVisible(l.id) }
             }
         }
-    }
-    renaming?.let { l ->
-        var name by remember(l.id) { mutableStateOf(l.name) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.rename)) },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { vm.renameLayer(l.id, name); renaming = null }) { Text(stringResource(R.string.apply)) } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 

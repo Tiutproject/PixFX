@@ -52,3 +52,13 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 - Handle seleksi (8 titik) yang bisa ditarik untuk mengubah skala; balik horizontal/vertikal non-destruktif
 - Layar Ekspor baru: pratinjau, format, kualitas, resolusi, watermark, bagikan setelah ekspor
 - Hapus BG: chroma key, luma key, haluskan/susutkan tepi (belum ada penghapusan otomatis berbasis AI)
+
+## v1.3.1
+- Font: tab DaFont menampilkan dafont.com di dalam aplikasi (hanya domain dafont.com), unduhan hanya setelah persetujuan pengguna, ZIP diekstrak & font TTF/OTF divalidasi lalu dipasang
+- Impor font sendiri dari berkas (.ttf, .otf, atau .zip); tab "Font saya": pratinjau, Pakai, Hapus
+- Nomor versi ditampilkan di aplikasi, APK & rilis diberi nama versi (PixFX-v1.3.1.apk)
+
+## v1.4
+- Kanvas lebih luas: panel alat di tengah dihapus. Strip alat (Transformasi, Teks & Grafis, Sesuaikan, Hapus BG, Efek, 3D, Layer) muncul hanya saat sebuah layer dipilih, dan panelnya terbuka saat salah satu alat diketuk
+- Daftar layer pindah ke ikon Layer di bar atas (turun dari atas, ketuk di luar untuk menutup)
+- Alat menyesuaikan jenis layer (foto, teks, bentuk, objek 3D, grup)

@@ -60,7 +60,7 @@
     <string name="select_layer">Primero selecciona una capa en el lienzo.</string>
     <string name="select_image_layer">Primero selecciona una capa de foto.</string>
     <string name="no_layers">Aún no hay capas.</string>
-    <string name="fonts_title">Fuentes de dafont.com</string>
+    <string name="fonts_title">Fuentes</string>
     <string name="search_fonts">Buscar fuentes</string>
     <string name="installed_fonts">Fuentes instaladas</string>
     <string name="download">Descargar</string>
@@ -222,4 +222,20 @@
     <string name="tool_template">Plantilla</string>
     <string name="zoom_fit">Ajustar a pantalla</string>
     <string name="app_version">Versión %1$s</string>
+    <string name="fonts_tab_mine">Mis fuentes</string>
+    <string name="fonts_tab_dafont">DaFont</string>
+    <string name="fonts_import">Importar archivo de fuente</string>
+    <string name="fonts_import_hint">Elige un archivo TTF u OTF, o un ZIP con fuentes. Los archivos se comprueban antes de instalarse.</string>
+    <string name="fonts_choose_file">Elegir archivo</string>
+    <string name="fonts_import_ok">Fuente importada</string>
+    <string name="fonts_import_fail">Este archivo no es una fuente válida</string>
+    <string name="fonts_installed_ok">Fuente instalada</string>
+    <string name="fonts_use">Usar</string>
+    <string name="fonts_empty">Aún no hay fuentes. Explora DaFont o importa tu propio archivo.</string>
+    <string name="fonts_web_hint">Abre la página de una fuente y toca Download. Se te pedirá confirmación antes de guardar nada.</string>
+    <string name="fonts_download_title">¿Descargar fuente?</string>
+    <string name="fonts_download_msg">Descargar \"%1$s\" de dafont.com e instalarla. Muchas fuentes son gratis solo para uso personal: revisa la licencia en la página de la fuente.</string>
+    <string name="tab_layer_actions">Capa</string>
+    <string name="tap_layer_hint">Toca una capa en el lienzo para editarla</string>
+    <string name="unlock_layer">Desbloquear</string>
 </resources>

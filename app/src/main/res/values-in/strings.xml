@@ -60,7 +60,7 @@
     <string name="select_layer">Pilih layer di kanvas terlebih dahulu.</string>
     <string name="select_image_layer">Pilih layer foto terlebih dahulu.</string>
     <string name="no_layers">Belum ada layer.</string>
-    <string name="fonts_title">Font dari dafont.com</string>
+    <string name="fonts_title">Font</string>
     <string name="search_fonts">Cari font</string>
     <string name="installed_fonts">Font terpasang</string>
     <string name="download">Unduh</string>
@@ -222,4 +222,20 @@
     <string name="tool_template">Template</string>
     <string name="zoom_fit">Sesuaikan layar</string>
     <string name="app_version">Versi %1$s</string>
+    <string name="fonts_tab_mine">Font saya</string>
+    <string name="fonts_tab_dafont">DaFont</string>
+    <string name="fonts_import">Impor berkas font</string>
+    <string name="fonts_import_hint">Pilih berkas TTF atau OTF, atau ZIP berisi font. Berkas diperiksa dulu sebelum dipasang.</string>
+    <string name="fonts_choose_file">Pilih berkas</string>
+    <string name="fonts_import_ok">Font berhasil diimpor</string>
+    <string name="fonts_import_fail">Berkas ini bukan font yang valid</string>
+    <string name="fonts_installed_ok">Font terpasang</string>
+    <string name="fonts_use">Pakai</string>
+    <string name="fonts_empty">Belum ada font. Jelajahi DaFont atau impor berkas Anda sendiri.</string>
+    <string name="fonts_web_hint">Buka halaman font lalu ketuk Download. Anda akan diminta konfirmasi sebelum apa pun disimpan.</string>
+    <string name="fonts_download_title">Unduh font?</string>
+    <string name="fonts_download_msg">Unduh \"%1$s\" dari dafont.com dan pasang. Banyak font hanya gratis untuk penggunaan pribadi: periksa lisensi di halaman font.</string>
+    <string name="tab_layer_actions">Layer</string>
+    <string name="tap_layer_hint">Ketuk layer di kanvas untuk mengeditnya</string>
+    <string name="unlock_layer">Buka kunci</string>
 </resources>
