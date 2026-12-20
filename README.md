@@ -62,3 +62,7 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 - Kanvas lebih luas: panel alat di tengah dihapus. Strip alat (Transformasi, Teks & Grafis, Sesuaikan, Hapus BG, Efek, 3D, Layer) muncul hanya saat sebuah layer dipilih, dan panelnya terbuka saat salah satu alat diketuk
 - Daftar layer pindah ke ikon Layer di bar atas (turun dari atas, ketuk di luar untuk menutup)
 - Alat menyesuaikan jenis layer (foto, teks, bentuk, objek 3D, grup)
+
+## v1.5
+- Setiap efek dan preset punya gambar pratinjau di pemilih efek (tab Preset Effect+ dan semua kategori), dibuat dari mesin efek yang sama dengan hasil sebenarnya
+- Preset baru "Visual Buffer" (setara Copy Background di Alight Motion): menyalin latar di bawah layer ke dalam bentuk layer lalu memburamkannya -> kaca buram; semua parameter bisa diedit

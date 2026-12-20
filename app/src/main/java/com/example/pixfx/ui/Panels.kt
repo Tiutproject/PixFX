@@ -443,17 +443,40 @@ internal fun EffectCard(vm: EditorViewModel, e: Effect, index: Int, count: Int) 
     }
 }
 
-private fun sampleImg(n: Int): com.example.pixfx.engine.Img {
-    val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    p.shader = android.graphics.LinearGradient(0f, 0f, n.toFloat(), n.toFloat(), 0xFFFF785A.toInt(), 0xFF465AFF.toInt(), android.graphics.Shader.TileMode.CLAMP)
-    c.drawRoundRect(n * 0.1f, n * 0.1f, n * 0.9f, n * 0.9f, n * 0.25f, n * 0.25f, p)
-    p.shader = null; p.color = 0xFFFFFFFF.toInt(); c.drawCircle(n / 2f, n / 2f, n * 0.2f, p)
-    p.color = 0xFF14141E.toInt(); for (i in 0 until 4) c.drawRect(n * 0.15f, n * (0.68f + i * 0.055f), n * 0.85f, n * (0.68f + i * 0.055f + 0.025f), p)
-    val px = IntArray(n * n); bmp.getPixels(px, 0, n, 0, 0, n, n); bmp.recycle()
-    return com.example.pixfx.engine.Img(n, n, px)
+private val thumbCache = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+
+/** Pratinjau kecil sebuah efek/preset (dibuat di thread latar, di-cache agar buka-tutup sheet cepat). */
+@Composable
+private fun rememberEffectThumb(key: String, build: () -> List<Effect>): ImageBitmap? {
+    val t by produceState<ImageBitmap?>(thumbCache[key], key) {
+        if (value == null) {
+            value = withContext(Dispatchers.Default) {
+                runCatching {
+                    val n = 112
+                    val img = com.example.pixfx.engine.Preview.render(build(), n)
+                    Bitmap.createBitmap(img.px, n, n, Bitmap.Config.ARGB_8888).asImageBitmap()
+                }.getOrNull()
+            }?.also { thumbCache[key] = it }
+        }
+    }
+    return t
 }
+
+@Composable
+private fun EffectTile(label: String, thumb: ImageBitmap?, index: Int, onClick: () -> Unit) {
+    Column(Modifier.width(96.dp).staggerIn(index.coerceAtMost(10)).springClick(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            thumb?.let { Image(it, null, Modifier.fillMaxSize()) }
+        }
+        Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** Efek tunggal untuk pratinjau. Copy Background polos tidak terlihat sendirian, jadi diperagakan bersama blur. */
+private fun previewEffects(kind: com.example.pixfx.engine.EffectKind): List<Effect> =
+    if (kind == com.example.pixfx.engine.EffectKind.COPY_BACKGROUND)
+        listOf(Effect(1, kind), Effect(2, com.example.pixfx.engine.EffectKind.GAUSSIAN_BLUR, true, mapOf("radius" to 14f)))
+    else listOf(Effect(1, kind))
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -462,6 +485,8 @@ internal fun AddEffectSheet(vm: EditorViewModel, onDismiss: () -> Unit) {
     val cats = com.example.pixfx.engine.Cat.values().toList()
     var tab by remember { mutableStateOf(-1) }   // -1 = preset Effect+
     var query by remember { mutableStateOf("") }
+    val kinds = com.example.pixfx.engine.EffectKind.values()
+    val presets = com.example.pixfx.engine.Presets.all
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.effects_add), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -470,45 +495,33 @@ internal fun AddEffectSheet(vm: EditorViewModel, onDismiss: () -> Unit) {
                 FilterChip(tab == -1 && query.isBlank(), { tab = -1; query = "" }, { Text(stringResource(R.string.effects_presets)) })
                 cats.forEachIndexed { i, c -> FilterChip(tab == i && query.isBlank(), { tab = i; query = "" }, { Text(c.title) }) }
             }
-            if (query.isNotBlank()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.example.pixfx.engine.EffectKind.values().filter { it.title.contains(query, true) }.forEach { k ->
-                        AssistChip(onClick = { vm.addEffect(k); onDismiss() }, label = { Text(k.title) })
-                    }
+            val showPresets = query.isBlank() && tab == -1
+            val kindList = when {
+                query.isNotBlank() -> kinds.filter { it.title.contains(query, true) }
+                tab >= 0 -> kinds.filter { it.cat == cats[tab] }
+                else -> emptyList()
+            }
+            val presetList = when {
+                query.isNotBlank() -> presets.filter { it.name.contains(query, true) }
+                showPresets -> presets
+                else -> emptyList()
+            }
+            if (presetList.isEmpty() && kindList.isEmpty()) Hint(R.string.no_results)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                var i = 0
+                presetList.forEach { pr ->
+                    var counter = 1L
+                    val thumb = rememberEffectThumb("preset:" + pr.name) { pr.build { counter++ } }
+                    EffectTile(pr.name, thumb, i++) { vm.addPreset(pr); onDismiss() }
                 }
-            } else if (tab == -1) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.example.pixfx.engine.Presets.all.forEach { p ->
-                        val thumb by produceState<ImageBitmap?>(null, p.name) {
-                            value = withContext(Dispatchers.Default) {
-                                runCatching {
-                                    val n = 112; val pad = 16; val base = sampleImg(n - 2 * pad)
-                                    val img = com.example.pixfx.engine.Img(n, n).also { o -> for (y in 0 until n - 2 * pad) for (x in 0 until n - 2 * pad) o.px[(y + pad) * n + x + pad] = base.px[y * base.w + x] }
-                                    var id = 1L
-                                    val out = p.build { id++ }.fold(img) { acc, e -> com.example.pixfx.engine.Fx.apply(acc, e, 0.28f) }
-                                    Bitmap.createBitmap(out.px, n, n, Bitmap.Config.ARGB_8888).asImageBitmap()
-                                }.getOrNull()
-                            }
-                        }
-                        Column(Modifier.width(96.dp).springClick { vm.addPreset(p); onDismiss() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                                thumb?.let { Image(it, null, Modifier.fillMaxSize()) }
-                            }
-                            Text(p.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
-                    }
-                }
-            } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.example.pixfx.engine.EffectKind.values().filter { it.cat == cats[tab] }.forEach { k ->
-                        AssistChip(onClick = { vm.addEffect(k); onDismiss() }, label = { Text(k.title) })
-                    }
+                kindList.forEach { k ->
+                    val thumb = rememberEffectThumb("kind:" + k.name) { previewEffects(k) }
+                    EffectTile(k.title, thumb, i++) { vm.addEffect(k); onDismiss() }
                 }
             }
         }
     }
 }
-
 
 // ---------------------------------------------------------------- panel gaya desain baru
 

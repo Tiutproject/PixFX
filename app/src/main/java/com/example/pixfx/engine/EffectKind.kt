@@ -5,7 +5,7 @@ class P(val key: String, val label: String, val min: Float, val max: Float, val 
 class CP(val key: String, val label: String, val def: Int)
 
 enum class Cat(val title: String) {
-    COLOR("Color & Light"), BLUR("Blur"), MATTE("Matte / Key"), FX("Effect+"),
+    COLOR("Color & Light"), BLUR("Blur"), MATTE("Matte / Key"), FX("Retro & Glitch"),
     EDGE("Stroke / Bevel / Shadow"), GRADE("Coloring"),
 }
 

@@ -7,6 +7,13 @@ object Presets {
     private fun e(id: () -> Long, k: EffectKind, vararg p: Pair<String, Float>) = Effect(id(), k, true, mapOf(*p))
 
     val all: List<Preset> = listOf(
+        // Setara "Copy Background" di Alight Motion: menyalin latar di bawah layer ke dalam bentuk layer,
+        // lalu efek berikutnya (blur, warna, glow tepi) hanya memengaruhi area bentuk itu -> kaca buram / lensa.
+        Preset("Visual Buffer") { id -> listOf(
+            e(id, EffectKind.COPY_BACKGROUND, "opacity" to 100f),
+            e(id, EffectKind.GAUSSIAN_BLUR, "radius" to 14f),
+            e(id, EffectKind.SATURATION, "amount" to 25f),
+            e(id, EffectKind.INNER_GLOW, "radius" to 14f, "intensity" to 120f)) },
         Preset("Bad Signal") { id -> listOf(
             e(id, EffectKind.GLITCH, "amount" to 70f, "slices" to 12f, "seed" to 5f),
             e(id, EffectKind.RGB_SPLIT, "distance" to 10f),
