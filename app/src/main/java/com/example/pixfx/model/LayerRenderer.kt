@@ -174,39 +174,45 @@ object LayerRenderer {
 
     private fun Color_alpha(c: Int) = c ushr 24
 
+    /** Setengah ukuran kotak seleksi (satuan dokumen, bingkai layer yang diputar) + sedikit jarak. */
+    private fun halfExtents(l: Layer, viewScale: Float): Pair<Float, Float> =
+        (max(l.w, 40f) / 2f * l.scale * l.sx + 5f / viewScale) to (max(l.h, 40f) / 2f * l.scale * l.sy + 5f / viewScale)
+
+    /** Urutan handle: 0 KiriAtas, 1 Atas, 2 KananAtas, 3 Kanan, 4 KananBawah, 5 Bawah, 6 KiriBawah, 7 Kiri. */
     private fun handlePoints(hw: Float, hh: Float) = listOf(
         -hw to -hh, 0f to -hh, hw to -hh, hw to 0f, hw to hh, 0f to hh, -hw to hh, -hw to 0f)
 
-    /** Kotak seleksi putih + 8 handle bulat (seperti desain). */
+    /** Kotak seleksi putih + 8 handle bulat. Digambar tanpa skala layer agar bulatan tidak terdistorsi saat stretch. */
     fun drawSelection(c: Canvas, l: Layer, viewScale: Float, handles: Boolean = true) {
         c.save()
         c.translate(l.x, l.y)
         c.rotate(l.rotation)
-        c.scale(l.scale, l.scale)
-        val k = viewScale * l.scale
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFFFFFFFF.toInt(); strokeWidth = 2f / k }
-        val hw = max(l.w, 40f) / 2 + 4f / k
-        val hh = max(l.h, 40f) / 2 + 4f / k
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFFFFFFFF.toInt(); strokeWidth = 2f / viewScale }
+        val (hw, hh) = halfExtents(l, viewScale)
         c.drawRect(-hw, -hh, hw, hh, line)
         if (handles) {
             val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF0A1020.toInt(); strokeWidth = 1.2f / k }
-            for ((x, y) in handlePoints(hw, hh)) { c.drawCircle(x, y, 6.5f / k, fill); c.drawCircle(x, y, 6.5f / k, rim) }
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF0A1020.toInt(); strokeWidth = 1.2f / viewScale }
+            for ((x, y) in handlePoints(hw, hh)) { c.drawCircle(x, y, 7f / viewScale, fill); c.drawCircle(x, y, 7f / viewScale, rim) }
         }
         c.restore()
     }
 
-    /** True bila titik dokumen (px,py) berada dekat salah satu handle layer terpilih. */
-    fun handleAt(l: Layer, px: Float, py: Float, viewScale: Float): Boolean {
-        if (l.type == LayerType.GROUP) return false
+    /** Indeks handle yang disentuh (0..7) atau -1. */
+    fun handleIndexAt(l: Layer, px: Float, py: Float, viewScale: Float): Int {
+        if (l.type == LayerType.GROUP) return -1
         val a = Math.toRadians(l.rotation.toDouble())
         val dx = px - l.x; val dy = py - l.y
-        val lx = (dx * cos(a) + dy * sin(a)).toFloat() / l.scale
-        val ly = (-dx * sin(a) + dy * cos(a)).toFloat() / l.scale
-        val k = viewScale * l.scale
-        val hw = max(l.w, 40f) / 2 + 4f / k; val hh = max(l.h, 40f) / 2 + 4f / k
-        val reach = 30f / k   // ~30 px layar
-        return handlePoints(hw, hh).any { (x, y) -> abs(lx - x) < reach && abs(ly - y) < reach }
+        val lx = (dx * cos(a) + dy * sin(a)).toFloat()
+        val ly = (-dx * sin(a) + dy * cos(a)).toFloat()
+        val (hw, hh) = halfExtents(l, viewScale)
+        val reach = 30f / viewScale
+        var best = -1; var bestD = Float.MAX_VALUE
+        handlePoints(hw, hh).forEachIndexed { i, (x, y) ->
+            val d = kotlin.math.hypot(lx - x, ly - y)
+            if (d < reach && d < bestD) { best = i; bestD = d }
+        }
+        return best
     }
 
     fun hit(l: Layer, px: Float, py: Float): Boolean {
@@ -214,8 +220,8 @@ object LayerRenderer {
         val a = Math.toRadians(l.rotation.toDouble())
         val dx = px - l.x
         val dy = py - l.y
-        val lx = (dx * cos(a) + dy * sin(a)).toFloat() / l.scale
-        val ly = (-dx * sin(a) + dy * cos(a)).toFloat() / l.scale
+        val lx = (dx * cos(a) + dy * sin(a)).toFloat() / (l.scale * l.sx)
+        val ly = (-dx * sin(a) + dy * cos(a)).toFloat() / (l.scale * l.sy)
         return abs(lx) <= max(l.w, 40f) / 2 && abs(ly) <= max(l.h, 40f) / 2
     }
 

@@ -24,7 +24,8 @@ import kotlin.math.sin
 /** Konteks render. outScale = piksel keluaran per satuan dokumen. preview=true -> raster di-cache & dihitung async. */
 class RenderCtx(val docW: Int, val docH: Int, val bg: Int, val preview: Boolean, val outScale: Float, val sync: Boolean = !preview)
 
-class Raster(val bmp: Bitmap)
+/** Hasil raster + skala raster yang dipakai membuatnya (penting saat raster lama dipakai sementara). */
+class Raster(val bmp: Bitmap, val rs: Float)
 
 /**
  * Pipeline render: setiap layer dirasterisasi (isi -> efek -> border -> shadow) ke bitmap, lalu dikomposisikan
@@ -83,8 +84,8 @@ object Compositor {
     }
 
     private fun drawLeaf(c: Canvas, all: List<Layer>, l: Layer, ctx: RenderCtx, override: BlendMode?) {
-        val rs = rasterScale(l, ctx)
-        val r = rasterFor(l, rs, all, ctx) ?: return
+        val rsWanted = rasterScale(l, ctx)
+        val r = rasterFor(l, rsWanted, all, ctx) ?: return
         val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
             alpha = (l.opacity.coerceIn(0f, 1f) * 255).toInt()
             blendMode = override ?: l.blend.mode ?: BlendMode.SRC_OVER
@@ -92,14 +93,15 @@ object Compositor {
         c.save()
         c.translate(l.x, l.y)
         c.rotate(l.rotation)
-        c.scale(l.scale / rs * (if (l.flipH) -1f else 1f), l.scale / rs * (if (l.flipV) -1f else 1f))
+        // gunakan rs milik raster itu sendiri: raster sementara (lama) tetap digambar dengan ukuran yang benar
+        c.scale(l.scale * l.sx / r.rs * (if (l.flipH) -1f else 1f), l.scale * l.sy / r.rs * (if (l.flipV) -1f else 1f))
         c.drawBitmap(r.bmp, -r.bmp.width / 2f, -r.bmp.height / 2f, p)
         c.restore()
     }
 
     // ------------------------------------------------------------------ raster
     private fun rasterScale(l: Layer, ctx: RenderCtx): Float {
-        var rs = (ctx.outScale * l.scale).coerceIn(0.1f, 8f)
+        var rs = (ctx.outScale * l.scale * max(max(l.sx, l.sy), 1f)).coerceIn(0.1f, 8f)
         if (ctx.preview) { // kuantisasi agar kunci cache stabil saat pinch-zoom
             rs = 1.25f.pow((ln(rs.toDouble()) / ln(1.25)).roundToInt().toFloat())
             rs = min(rs, 1.6f)
@@ -110,10 +112,10 @@ object Compositor {
 
     private fun keyFor(l: Layer, rs: Float, all: List<Layer>, ctx: RenderCtx): String {
         val vis = l.copy(x = 0f, y = 0f, rotation = 0f, scale = 1f, opacity = 1f, blend = Blend.NORMAL, locked = false,
-            visible = true, name = "", parentId = null, groupType = GroupType.NORMAL, flipH = false, flipV = false).hashCode()
+            visible = true, name = "", parentId = null, groupType = GroupType.NORMAL, flipH = false, flipV = false, sx = 1f, sy = 1f).hashCode()
         var key = "${l.id}|${(rs * 1000).toInt()}|$vis"
         if (l.effects.any { it.enabled && it.kind == EffectKind.COPY_BACKGROUND }) {
-            key += "|${l.x},${l.y},${l.rotation},${l.scale}|${all.takeWhile { it.id != l.id }.hashCode()}|${ctx.bg}|${ctx.docW}x${ctx.docH}"
+            key += "|${l.x},${l.y},${l.rotation},${l.scale},${l.sx},${l.sy}|${all.takeWhile { it.id != l.id }.hashCode()}|${ctx.bg}|${ctx.docW}x${ctx.docH}"
         }
         return key
     }
@@ -169,7 +171,7 @@ object Compositor {
         cv.translate(rw / 2f, rh / 2f)
         cv.scale(rs, rs)
         LayerRenderer.drawBody(cv, l, rs)
-        if (!full || (l.effects.none { it.enabled } && !l.shadow && l.borderWidth <= 0f)) return Raster(bmp)
+        if (!full || (l.effects.none { it.enabled } && !l.shadow && l.borderWidth <= 0f)) return Raster(bmp, rs)
 
         var img = toImg(bmp)
         bmp.recycle()
@@ -182,7 +184,7 @@ object Compositor {
             val a = Math.toRadians(l.shadowAngle.toDouble())
             img = Deco.shadow(img, l.shadowColor, l.shadowBlur * rs, (cos(a) * l.shadowDistance * rs).toInt(), (sin(a) * l.shadowDistance * rs).toInt(), l.shadowSpread * rs)
         }
-        return Raster(Bitmap.createBitmap(img.px, img.w, img.h, Bitmap.Config.ARGB_8888))
+        return Raster(Bitmap.createBitmap(img.px, img.w, img.h, Bitmap.Config.ARGB_8888), rs)
     }
 
     private fun toImg(b: Bitmap): Img {
@@ -204,7 +206,7 @@ object Compositor {
         val oc = Canvas(out)
         oc.save()
         oc.translate(img.w / 2f, img.h / 2f)
-        oc.scale(rs / l.scale, rs / l.scale)
+        oc.scale(rs / (l.scale * l.sx), rs / (l.scale * l.sy))
         oc.rotate(-l.rotation)
         oc.translate(-l.x, -l.y)
         oc.scale(1f / kb, 1f / kb)

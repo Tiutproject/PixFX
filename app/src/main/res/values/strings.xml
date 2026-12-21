@@ -238,4 +238,16 @@
     <string name="tab_layer_actions">Layer</string>
     <string name="tap_layer_hint">Tap a layer on the canvas to edit it</string>
     <string name="unlock_layer">Unlock</string>
+    <string name="about">About</string>
+    <string name="about_tagline">Professional photo and graphic design editor for Android.</string>
+    <string name="about_version">Version</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_support_title">Support the developer</string>
+    <string name="about_support_msg">PixFX is built with passion. If it helps you, a donation keeps development going.</string>
+    <string name="about_donate">Donate via Sociabuzz</string>
+    <string name="canvas_short">Canvas</string>
+    <string name="stretch_w">Stretch W</string>
+    <string name="stretch_h">Stretch H</string>
+    <string name="transparent">Transparent</string>
+    <string name="layer_reorder_hint">Hold 0.7 s, then drag to reorder</string>
 </resources>

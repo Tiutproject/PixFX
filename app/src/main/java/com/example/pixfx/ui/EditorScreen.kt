@@ -130,6 +130,8 @@ internal class ViewState {
 internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifier) {
     val checkA = MaterialTheme.colorScheme.surfaceContainerHighest.toArgb()
     val checkB = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+    val frameColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
         Canvas(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -147,13 +149,13 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
                     } else {
                         val p0 = vp.toDoc(down.position)
                         val sel0 = vm.state.selected
-                        if (sel0 != null && !sel0.locked && LayerRenderer.handleAt(sel0, p0.x, p0.y, vp.scale)) {
-                            // tarik handle -> ubah skala layer terhadap pusatnya
-                            val d0 = hypot(p0.x - sel0.x, p0.y - sel0.y).coerceAtLeast(1f); val s0 = sel0.scale
+                        val hIdx = if (sel0 != null && !sel0.locked) LayerRenderer.handleIndexAt(sel0, p0.x, p0.y, vp.scale) else -1
+                        if (sel0 != null && hIdx >= 0) {
+                            // tarik handle: sudut = skala proporsional, sisi = stretch satu sumbu
                             do {
                                 val ev = awaitPointerEvent()
                                 ev.changes.firstOrNull()?.let { ch ->
-                                    if (ch.positionChanged()) { val q = vp.toDoc(ch.position); vm.setScaleLive(s0 * hypot(q.x - sel0.x, q.y - sel0.y) / d0); ch.consume() }
+                                    if (ch.positionChanged()) { val q = vp.toDoc(ch.position); vm.dragHandle(sel0, hIdx, q.x, q.y, vp.scale); ch.consume() }
                                 }
                             } while (ev.changes.any { it.pressed })
                             vm.commitLive()
@@ -215,6 +217,16 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
                     else LayerRenderer.drawSelection(c, sel, vp.scale)
                 }
                 c.restore()
+            }
+            // batas workspace = ukuran resolusi yang dipilih
+            drawRect(
+                color = frameColor, topLeft = androidx.compose.ui.geometry.Offset(vp.ox, vp.oy),
+                size = androidx.compose.ui.geometry.Size(s.docW * vp.scale, s.docH * vp.scale),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
+            )
+            if (vp.oy > 22.dp.toPx()) drawIntoCanvas { cv ->
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = labelColor; textSize = 11.dp.toPx() }
+                cv.nativeCanvas.drawText("${s.docW} × ${s.docH} px", vp.ox, vp.oy - 6.dp.toPx(), tp)
             }
         }
     }

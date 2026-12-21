@@ -66,3 +66,13 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 ## v1.5
 - Setiap efek dan preset punya gambar pratinjau di pemilih efek (tab Preset Effect+ dan semua kategori), dibuat dari mesin efek yang sama dengan hasil sebenarnya
 - Preset baru "Visual Buffer" (setara Copy Background di Alight Motion): menyalin latar di bawah layer ke dalam bentuk layer lalu memburamkannya -> kaca buram; semua parameter bisa diedit
+
+## v1.6
+- Stretch: tarik handle sisi untuk meregangkan lebar/tinggi (sisi seberang tetap), handle sudut untuk skala proporsional; slider Regang L/T di tab Transformasi
+- Pemilih warna memakai roda warna penuh (hue + saturasi) dengan slider kecerahan dan kode hex
+- Perbaikan bug ukuran layer meloncat saat dibesarkan (raster sementara kini digambar dengan skalanya sendiri)
+- Urutan layer: tahan 0,7 detik lalu geser di daftar layer; tombol maju/mundur dihapus
+- Sistem layer selalu tampak di bawah workspace; ikon layer di bar atas memperbesar/mengecilkan daftar
+- Tombol hapus layer di bar atas (muncul hanya saat layer dipilih)
+- Batas workspace sesuai resolusi proyek + label ukuran
+- Tentang: versi APK, developer (Tiut), donasi https://sociabuzz.com/nowra

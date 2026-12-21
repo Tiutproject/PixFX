@@ -46,6 +46,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import com.example.pixfx.model.Stickers
 import com.example.pixfx.model.VectorSticker
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -161,9 +162,66 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setScaleLive(v: Float) = live { it.copy(scale = v.coerceIn(0.05f, 20f)) }
 
+    fun setStretchLive(sx: Float? = null, sy: Float? = null) = live { it.copy(sx = (sx ?: it.sx).coerceIn(0.05f, 20f), sy = (sy ?: it.sy).coerceIn(0.05f, 20f)) }
+
+    /**
+     * Tarik handle seleksi. Sudut = ubah skala proporsional. Sisi = stretch satu sumbu dengan sisi seberangnya tetap.
+     * [b] adalah kondisi layer saat tarikan dimulai, jadi hasilnya stabil dan tidak menumpuk.
+     */
+    fun dragHandle(b: Layer, idx: Int, qx: Float, qy: Float, viewScale: Float) {
+        val pad = 5f / viewScale
+        val a = Math.toRadians(b.rotation.toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+        val bw = max(b.w, 40f) / 2f; val bh = max(b.h, 40f) / 2f
+        val rx = qx - b.x; val ry = qy - b.y
+        val u = rx * ca + ry * sa          // posisi pointer sepanjang sumbu X layer
+        val v = -rx * sa + ry * ca         // sepanjang sumbu Y layer
+        val hw0 = bw * b.scale * b.sx; val hh0 = bh * b.scale * b.sy
+        when (idx) {
+            0, 2, 4, 6 -> {
+                val ratio = Math.hypot(rx.toDouble(), ry.toDouble()).toFloat() / Math.hypot((hw0 + pad).toDouble(), (hh0 + pad).toDouble()).toFloat()
+                live { it.copy(scale = (b.scale * ratio).coerceIn(0.05f, 20f)) }
+            }
+            3, 7 -> {
+                val dir = if (idx == 3) 1f else -1f
+                val fixed = -dir * hw0
+                val moving = u - dir * pad
+                val half = (abs(moving - fixed) / 2f).coerceIn(bw * b.scale * 0.05f, bw * b.scale * 20f)
+                val center = fixed + dir * half
+                live { it.copy(sx = half / (bw * b.scale), x = b.x + ca * center, y = b.y + sa * center) }
+            }
+            1, 5 -> {
+                val dir = if (idx == 5) 1f else -1f
+                val fixed = -dir * hh0
+                val moving = v - dir * pad
+                val half = (abs(moving - fixed) / 2f).coerceIn(bh * b.scale * 0.05f, bh * b.scale * 20f)
+                val center = fixed + dir * half
+                live { it.copy(sy = half / (bh * b.scale), x = b.x - sa * center, y = b.y + ca * center) }
+            }
+        }
+    }
+
+    /**
+     * Geser urutan tumpukan layer satu langkah ([delta] > 0 = ke atas) di antara layer sejajar (satu induk).
+     * Tanpa entri undo per langkah: digabung sampai [commitLive]. Mengembalikan jumlah baris tampilan yang
+     * dilewati (1 + turunan sibling yang dilangkahi), 0 jika sudah mentok.
+     */
+    fun moveLayerLive(id: Long, delta: Int): Int {
+        val l = state.layers.firstOrNull { it.id == id } ?: return 0
+        val sibs = state.layers.filter { it.parentId == l.parentId }
+        val i = sibs.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in sibs.indices) return 0
+        val other = sibs[j]
+        val a = state.layers.indexOfFirst { it.id == id }
+        val b = state.layers.indexOfFirst { it.id == other.id }
+        if (pending == null) pending = state
+        state = state.copy(layers = state.layers.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t })
+        return 1 + (if (other.type == LayerType.GROUP) state.descendantsOf(other.id).size else 0)
+    }
+
     fun setFlip(h: Boolean?, v: Boolean?) = change { it.copy(flipH = h ?: it.flipH, flipV = v ?: it.flipV) }
 
-    fun resetTransform() = change { it.copy(rotation = 0f, scale = 1f, flipH = false, flipV = false, x = state.docW / 2f, y = state.docH / 2f) }
+    fun resetTransform() = change { it.copy(rotation = 0f, scale = 1f, sx = 1f, sy = 1f, flipH = false, flipV = false, x = state.docW / 2f, y = state.docH / 2f) }
 
     /** Ganti isi proyek dengan template (ukuran kanvas ikut template). */
     fun applyTemplate(t: TemplateDef) {

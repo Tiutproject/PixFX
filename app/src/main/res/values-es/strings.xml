@@ -238,4 +238,16 @@
     <string name="tab_layer_actions">Capa</string>
     <string name="tap_layer_hint">Toca una capa en el lienzo para editarla</string>
     <string name="unlock_layer">Desbloquear</string>
+    <string name="about">Acerca de</string>
+    <string name="about_tagline">Editor profesional de fotos y diseño gráfico para Android.</string>
+    <string name="about_version">Versión</string>
+    <string name="about_developer">Desarrollador</string>
+    <string name="about_support_title">Apoya al desarrollador</string>
+    <string name="about_support_msg">PixFX se hace con pasión. Si te ayuda, una donación mantiene vivo el desarrollo.</string>
+    <string name="about_donate">Donar vía Sociabuzz</string>
+    <string name="canvas_short">Lienzo</string>
+    <string name="stretch_w">Estirar A</string>
+    <string name="stretch_h">Estirar H</string>
+    <string name="transparent">Transparente</string>
+    <string name="layer_reorder_hint">Mantén 0,7 s y arrastra para reordenar</string>
 </resources>

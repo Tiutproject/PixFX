@@ -17,7 +17,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -135,7 +138,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val view = remember { ViewState() }
     var activeTool by rememberSaveable { mutableStateOf<String?>(null) }
-    var showLayers by rememberSaveable { mutableStateOf(false) }
+    var layersExpanded by rememberSaveable { mutableStateOf(false) }
     var showExport by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(0) }   // 0 -, 1 bentuk, 2 template, 3 lainnya, 4 pengaturan proyek, 5 filter, 6 objek 3D
     var showCrop by remember { mutableStateOf(false) }
@@ -152,7 +155,6 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
         BackHandler { showExport = false }
         ExportScreen(vm, onBack = { showExport = false }, onHome = onBack)
     } else {
-        BackHandler(enabled = showLayers) { showLayers = false }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snack) }) { pad ->
             val panel: @Composable () -> Unit = {
                 if (sel != null) when (shown) {
@@ -173,9 +175,12 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                     exit = ExitTransition.None,
                 ) { ToolStrip(available, shown) { t -> activeTool = if (t == shown) null else t.name } }
             }
-            Box(Modifier.padding(pad).fillMaxSize()) {
+            BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
+                val h = maxHeight
+                val stripH = if (layersExpanded) (h * 0.32f).coerceIn(170.dp, 320.dp) else (h * 0.15f).coerceIn(98.dp, 132.dp)
+                val panelH = (h * 0.30f).coerceIn(170.dp, 250.dp)
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersOpen = showLayers, onLayers = { showLayers = !showLayers })
+                    TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = layersExpanded, onToggleLayers = { layersExpanded = !layersExpanded })
                     if (landscape) {
                         Row(Modifier.weight(1f).fillMaxWidth()) {
                             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -184,28 +189,26 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                                 ZoomRow(vm, view)
                                 strip()
                             }
-                            AnimatedVisibility(
-                                visible = shown != null,
-                                enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
-                                exit = ExitTransition.None,
-                            ) { PanelCard(Modifier.width(350.dp).fillMaxHeight().padding(end = 12.dp), panel) }
+                            Column(Modifier.width(330.dp).fillMaxHeight().padding(end = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LayerStrip(vm, Modifier.weight(1f).fillMaxWidth())
+                                AnimatedVisibility(
+                                    visible = shown != null,
+                                    enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
+                                    exit = ExitTransition.None,
+                                ) { PanelCard(Modifier.fillMaxWidth().height(h * 0.45f), panel) }
+                            }
                         }
                     } else {
                         EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
                         if (vm.tool == Tool.PEN) PenBar(vm)
                         ZoomRow(vm, view)
+                        LayerStrip(vm, Modifier.fillMaxWidth().height(stripH).padding(horizontal = 12.dp))
                         strip()
                         AnimatedVisibility(
                             visible = shown != null,
                             enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 2 } + fadeIn(),
                             exit = ExitTransition.None,
-                        ) { PanelCard(Modifier.fillMaxWidth().height(250.dp), panel) }
-                        if (sel == null && vm.state.layers.isNotEmpty() && vm.tool != Tool.PEN) {
-                            Text(
-                                stringResource(R.string.tap_layer_hint), Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        ) { PanelCard(Modifier.fillMaxWidth().height(panelH), panel) }
                     }
                     BottomToolbar(
                         onPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -217,7 +220,6 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                         onMore = { sheet = 3 },
                     )
                 }
-                LayersOverlay(vm, showLayers) { showLayers = false }
             }
         }
     }
@@ -251,20 +253,23 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
 // ---------------------------------------------------------------- bagian-bagian
 
 @Composable
-private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, onProject: () -> Unit, layersOpen: Boolean, onLayers: () -> Unit) {
+private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, onProject: () -> Unit, layersExpanded: Boolean, onToggleLayers: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val s = vm.state
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.springClick(onClick = onBack).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Close, null, Modifier.size(22.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        Spacer(Modifier.width(6.dp))
+    val wide = LocalConfiguration.current.screenWidthDp >= 420
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (wide) {
+            Row(Modifier.springClick(onClick = onBack).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Close, null, Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        } else PxIconButton(Icons.Default.Close, stringResource(R.string.cancel)) { onBack() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.springClick { menu = true }) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${stringResource(R.string.canvas_edit)} · ${ratioLabel(s.docW, s.docH)}", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        (if (wide) stringResource(R.string.canvas_edit) else stringResource(R.string.canvas_short)) + " · " + ratioLabel(s.docW, s.docH),
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
                     Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
                 }
             }
@@ -275,39 +280,18 @@ private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, 
                 DropdownMenuItem(text = { Text(stringResource(R.string.project_settings)) }, onClick = { menu = false; onProject() })
             }
         }
-        PxIconButton(Icons.Default.Layers, stringResource(R.string.tab_layers), tint = if (layersOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) { onLayers() }
-        Button(onClick = onDone, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        // tombol hapus: hanya muncul saat sebuah layer dipilih, di sebelah ikon layer
+        AnimatedVisibility(
+            visible = vm.state.selectedId != null,
+            enter = scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f)) + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+        ) { PxIconButton(Icons.Default.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error) { vm.deleteSelected() } }
+        PxIconButton(Icons.Default.Layers, stringResource(R.string.tab_layers), tint = if (layersExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) { onToggleLayers() }
+        Spacer(Modifier.width(4.dp))
+        Button(onClick = onDone, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
             Icon(Icons.Default.Check, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.done), fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
-
-/** Daftar layer lengkap: turun dari atas saat ikon layer ditekan. */
-@Composable
-private fun LayersOverlay(vm: EditorViewModel, visible: Boolean, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() })
-        }
-        AnimatedVisibility(
-            visible, modifier = Modifier.align(Alignment.TopCenter),
-            enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { -it } + fadeIn(),
-            exit = slideOutVertically { -it } + fadeOut(),
-        ) {
-            Surface(
-                Modifier.padding(top = 64.dp).padding(horizontal = 10.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, shadowElevation = 12.dp,
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${stringResource(R.string.tab_layers)} (${vm.state.layers.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        PxIconButton(Icons.Default.Close, stringResource(R.string.close)) { onClose() }
-                    }
-                    Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { LayersPanel(vm) }
-                }
-            }
         }
     }
 }

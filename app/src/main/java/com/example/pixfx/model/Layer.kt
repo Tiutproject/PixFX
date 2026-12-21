@@ -109,6 +109,8 @@ data class Layer(
     val borderInside: Boolean = false,
     val flipH: Boolean = false,
     val flipV: Boolean = false,
+    val sx: Float = 1f,   // stretch horizontal (di atas scale)
+    val sy: Float = 1f,   // stretch vertikal
 )
 
 data class EditorState(

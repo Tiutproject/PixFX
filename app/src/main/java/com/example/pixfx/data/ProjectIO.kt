@@ -38,7 +38,7 @@ object ProjectIO {
                 put("fontName", l.fontName ?: JSONObject.NULL)
                 put("pathData", l.pathData)
                 put("points", JSONArray().also { a -> l.points.forEach { p -> a.put(p.x.toDouble()); a.put(p.y.toDouble()) } })
-                put("flipH", l.flipH); put("flipV", l.flipV); put("blend", l.blend.name); put("locked", l.locked); put("parentId", l.parentId ?: JSONObject.NULL); put("groupType", l.groupType.name)
+                put("sx", l.sx.toDouble()); put("sy", l.sy.toDouble()); put("flipH", l.flipH); put("flipV", l.flipV); put("blend", l.blend.name); put("locked", l.locked); put("parentId", l.parentId ?: JSONObject.NULL); put("groupType", l.groupType.name)
                 put("shadowColor", l.shadowColor); put("shadowBlur", l.shadowBlur.toDouble()); put("shadowDistance", l.shadowDistance.toDouble())
                 put("shadowAngle", l.shadowAngle.toDouble()); put("shadowSpread", l.shadowSpread.toDouble())
                 put("borderWidth", l.borderWidth.toDouble()); put("borderColor", l.borderColor); put("borderOpacity", l.borderOpacity.toDouble())
@@ -106,7 +106,7 @@ object ProjectIO {
                 bitmap = files["images/$id.png"]?.let { BitmapFactory.decodeByteArray(it, 0, it.size) },
                 filter = ImageFilter(f.getDouble("b").toFloat(), f.getDouble("c").toFloat(), f.getDouble("s").toFloat(), f.getBoolean("g"), f.getBoolean("sep")),
                 blend = runCatching { Blend.valueOf(o.optString("blend", "NORMAL")) }.getOrDefault(Blend.NORMAL),
-                locked = o.optBoolean("locked", false), flipH = o.optBoolean("flipH", false), flipV = o.optBoolean("flipV", false),
+                locked = o.optBoolean("locked", false), sx = o.optDouble("sx", 1.0).toFloat(), sy = o.optDouble("sy", 1.0).toFloat(), flipH = o.optBoolean("flipH", false), flipV = o.optBoolean("flipV", false),
                 parentId = if (o.isNull("parentId") || !o.has("parentId")) null else o.getLong("parentId"),
                 groupType = runCatching { GroupType.valueOf(o.optString("groupType", "NORMAL")) }.getOrDefault(GroupType.NORMAL),
                 shadow = o.getBoolean("shadow"),

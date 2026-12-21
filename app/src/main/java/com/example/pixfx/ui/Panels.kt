@@ -3,6 +3,11 @@ package com.example.pixfx.ui
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +65,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -112,27 +118,82 @@ internal fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPoi
     }
 }
 
-internal val palette = listOf(
-    0xFFFFFFFF, 0xFF000000, 0xFFF44336, 0xFFE91E63, 0xFF9C27B0, 0xFF3F51B5, 0xFF2196F3, 0xFF00BCD4,
-    0xFF4CAF50, 0xFFCDDC39, 0xFFFFEB3B, 0xFFFF9800, 0xFF795548, 0xFF9E9E9E,
-).map { it.toInt() }
+private fun hexOf(c: Int) = "#%06X".format(c and 0xFFFFFF)
 
+/** Roda warna HSV: putar = hue, jarak dari pusat = saturasi. Menampilkan seluruh spektrum warna. */
+@Composable
+internal fun ColorWheel(h: Float, s: Float, v: Float, onChange: (Float, Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    Canvas(
+        modifier.aspectRatio(1f).pointerInput(Unit) {
+            fun update(o: Offset) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val d = o - c
+                val r = min(size.width, size.height) / 2f
+                var ang = Math.toDegrees(kotlin.math.atan2(d.y.toDouble(), d.x.toDouble())).toFloat()
+                if (ang < 0f) ang += 360f
+                onChange(ang, (kotlin.math.hypot(d.x, d.y) / r).coerceIn(0f, 1f))
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                update(down.position); down.consume()
+                do {
+                    val ev = awaitPointerEvent()
+                    ev.changes.forEach { if (it.positionChanged()) { update(it.position); it.consume() } }
+                } while (ev.changes.any { it.pressed })
+                onDone()
+            }
+        },
+    ) {
+        val r = size.minDimension / 2f
+        val c = center
+        val spectrum = listOf(0f, 60f, 120f, 180f, 240f, 300f, 360f).map { Color.hsv(it % 360f, 1f, 1f) }
+        drawCircle(brush = androidx.compose.ui.graphics.Brush.sweepGradient(spectrum, center = c), radius = r, center = c)
+        drawCircle(brush = androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White, Color.Transparent), center = c, radius = r), radius = r, center = c)
+        drawCircle(color = Color.Black.copy(alpha = 1f - v), radius = r, center = c)
+        val a = Math.toRadians(h.toDouble())
+        val pt = Offset(c.x + (kotlin.math.cos(a) * s * r).toFloat(), c.y + (kotlin.math.sin(a) * s * r).toFloat())
+        drawCircle(color = Color.hsv(h, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f)), radius = 9.dp.toPx(), center = pt)
+        drawCircle(color = Color.White, radius = 11.dp.toPx(), center = pt, style = Stroke(width = 3.dp.toPx()))
+        drawCircle(color = Color.Black.copy(alpha = 0.35f), radius = 12.5.dp.toPx(), center = pt, style = Stroke(width = 1.dp.toPx()))
+    }
+}
+
+/** Baris warna: label + contoh warna + kode hex. Ketuk untuk membuka roda warna dan slider kecerahan. */
 @Composable
 internal fun ColorRow(label: String, color: Int, onPick: (Int) -> Unit, onDone: () -> Unit, allowTransparent: Boolean = false) {
+    var open by remember { mutableStateOf(false) }
+    fun hsvOf(c: Int): FloatArray = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
+    val init = remember { hsvOf(color) }
+    var h by remember { mutableFloatStateOf(init[0]) }
+    var sat by remember { mutableFloatStateOf(init[1]) }
+    var v by remember { mutableFloatStateOf(init[2]) }
+    // sinkron bila warna berubah dari luar (undo, ganti layer)
+    LaunchedEffect(color) {
+        val cur = android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v)) and 0xFFFFFF
+        if ((color ushr 24) != 0 && cur != (color and 0xFFFFFF)) { val n = hsvOf(color); h = n[0]; sat = n[1]; v = n[2] }
+    }
+    val transparent = (color ushr 24) == 0
+    fun emit() = onPick(android.graphics.Color.HSVToColor(floatArrayOf(h, sat, v)))
+
     Column {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (if (allowTransparent) listOf(0) + palette else palette).forEach { c ->
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape)
-                        .background(if (c == 0) Color.LightGray else Color(c))
-                        .border(if (c == color) 3.dp else 1.dp, if (c == color) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                        .springClick { onPick(c); onDone() }
-                )
+        Row(Modifier.fillMaxWidth().springClick { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text(if (transparent) stringResource(R.string.transparent) else hexOf(color), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(if (transparent) Color.LightGray else Color(color))
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            )
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(22.dp))
+        }
+        androidx.compose.animation.AnimatedVisibility(open) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ColorWheel(h, sat, v, { nh, ns -> h = nh; sat = ns; emit() }, onDone, Modifier.size(200.dp))
+                Text(stringResource(R.string.brightness), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Slider(v, { v = it; emit() }, valueRange = 0f..1f, onValueChangeFinished = onDone)
+                if (allowTransparent) AssistChip(onClick = { onPick(0); onDone() }, label = { Text(stringResource(R.string.transparent)) })
             }
         }
-        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
-        Slider(hsv[0], { h -> onPick(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f))) }, valueRange = 0f..360f, onValueChangeFinished = onDone)
     }
 }
 
@@ -253,10 +314,7 @@ internal fun LayerActions(vm: EditorViewModel, sel: Layer) {
             AssistChip(onClick = vm::copySelected, label = { Text(stringResource(R.string.copy_layer)) })
             AssistChip(onClick = vm::pasteLayer, enabled = vm.hasClipboard, label = { Text(stringResource(R.string.paste_layer)) })
             AssistChip(onClick = { renaming = sel }, label = { Text(stringResource(R.string.rename)) })
-            AssistChip(onClick = { vm.moveOrder(1) }, label = { Text(stringResource(R.string.bring_forward)) })
-            AssistChip(onClick = { vm.moveOrder(-1) }, label = { Text(stringResource(R.string.send_backward)) })
             AssistChip(onClick = { vm.toggleLock(sel.id) }, label = { Text(stringResource(if (sel.locked) R.string.unlock_layer else R.string.lock_layer)) })
-            AssistChip(onClick = vm::deleteSelected, label = { Text(stringResource(R.string.delete)) })
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (sel.type == LayerType.GROUP) {
@@ -572,6 +630,8 @@ internal fun TransformPanel(vm: EditorViewModel, l: Layer?) {
         SettingCard(stringResource(R.string.transform), Icons.Default.OpenWith) {
             StepSlider(stringResource(R.string.scale), l.scale * 100f, 5f..600f, "${(l.scale * 100).toInt()}%", 5f, { v -> vm.live { it.copy(scale = v / 100f) } }, done, showPlus = true)
             StepSlider(stringResource(R.string.rotation), l.rotation, -180f..180f, "${l.rotation.toInt()}°", 1f, { v -> vm.live { it.copy(rotation = v) } }, done, showPlus = true)
+            StepSlider(stringResource(R.string.stretch_w), l.sx * 100f, 5f..500f, "${(l.sx * 100).toInt()}%", 5f, { v -> vm.setStretchLive(sx = v / 100f) }, done, showPlus = true)
+            StepSlider(stringResource(R.string.stretch_h), l.sy * 100f, 5f..500f, "${(l.sy * 100).toInt()}%", 5f, { v -> vm.setStretchLive(sy = v / 100f) }, done, showPlus = true)
             StepSlider(stringResource(R.string.position_x), l.x - doc.docW / 2f, -doc.docW / 2f..doc.docW / 2f, "${(l.x - doc.docW / 2f).toInt()} px", 1f,
                 { v -> vm.live { it.copy(x = v + doc.docW / 2f) } }, done)
             StepSlider(stringResource(R.string.position_y), l.y - doc.docH / 2f, -doc.docH / 2f..doc.docH / 2f, "${(l.y - doc.docH / 2f).toInt()} px", 1f,

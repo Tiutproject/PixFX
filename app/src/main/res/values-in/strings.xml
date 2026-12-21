@@ -238,4 +238,16 @@
     <string name="tab_layer_actions">Layer</string>
     <string name="tap_layer_hint">Ketuk layer di kanvas untuk mengeditnya</string>
     <string name="unlock_layer">Buka kunci</string>
+    <string name="about">Tentang</string>
+    <string name="about_tagline">Editor foto dan desain grafis profesional untuk Android.</string>
+    <string name="about_version">Versi</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_support_title">Dukung developer</string>
+    <string name="about_support_msg">PixFX dibuat dengan sepenuh hati. Jika aplikasi ini membantu Anda, donasi membuat pengembangan terus berjalan.</string>
+    <string name="about_donate">Donasi lewat Sociabuzz</string>
+    <string name="canvas_short">Kanvas</string>
+    <string name="stretch_w">Regang L</string>
+    <string name="stretch_h">Regang T</string>
+    <string name="transparent">Transparan</string>
+    <string name="layer_reorder_hint">Tahan 0,7 dtk lalu geser untuk mengurutkan</string>
 </resources>
