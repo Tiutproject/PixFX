@@ -81,3 +81,6 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 - Workspace bergaya dark glassmorphism: panel translusen, gradasi halus, garis glow biru tipis, latar navy dengan pendar biru
 - Landscape: sidebar alat vertikal di kiri (mode ramping = ikon saja, mode lebar = ikon + nama, tombol ciutkan/perluas); portrait tetap memakai toolbar bawah
 - Sistem kanvas tetap: area preview gelap berbingkai, kanvas di tengah dengan batas jelas, Fit to Screen saat dibuka dan saat ukuran proyek berubah, kanvas dipotong di dalam area preview, geser/zoom dibatasi agar kanvas tidak hilang
+
+## v1.7.1
+- Landscape: panel kanan (layer + alat kontekstual + panel alat) bisa diciutkan menjadi rel ikon kecil (jumlah layer) dan dibuka kembali; kanvas melebar otomatis. Ikon Layer di bar atas juga menciutkan/membuka panel ini

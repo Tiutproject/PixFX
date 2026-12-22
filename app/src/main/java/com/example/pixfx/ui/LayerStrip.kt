@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Visibility
@@ -76,7 +77,7 @@ private fun StripThumb(l: Layer) {
  * Ketuk = pilih layer. Tahan 0,7 detik lalu geser naik/turun = ubah urutan tumpukan.
  */
 @Composable
-fun LayerStrip(vm: EditorViewModel, modifier: Modifier) {
+fun LayerStrip(vm: EditorViewModel, modifier: Modifier, onMinimize: (() -> Unit)? = null) {
     val s = vm.state
     val haptic = LocalHapticFeedback.current
     val rowH = 46.dp
@@ -90,8 +91,14 @@ fun LayerStrip(vm: EditorViewModel, modifier: Modifier) {
     Surface(modifier.glass(RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), color = androidx.compose.ui.graphics.Color.Transparent) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${stringResource(R.string.tab_layers)} (${s.layers.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.layer_reorder_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("${stringResource(R.string.tab_layers)} (${s.layers.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    stringResource(R.string.layer_reorder_hint), Modifier.weight(if (onMinimize != null) 1.6f else 1.2f), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+                if (onMinimize != null) Box(Modifier.size(32.dp).springClick(onClick = onMinimize), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ChevronRight, stringResource(R.string.sidebar_minimize), Modifier.size(22.dp))
+                }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (s.layers.isEmpty()) Text(stringResource(R.string.no_layers), Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

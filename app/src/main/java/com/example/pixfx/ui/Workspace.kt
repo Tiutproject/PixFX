@@ -19,6 +19,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.graphics.Brush
@@ -151,6 +153,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
     var sheet by rememberSaveable { mutableStateOf(0) }   // 0 -, 1 bentuk, 2 template, 3 lainnya, 4 pengaturan proyek, 5 filter, 6 objek 3D
     var showCrop by remember { mutableStateOf(false) }
     var sidebarExpanded by rememberSaveable { mutableStateOf(true) }
+    var rightExpanded by rememberSaveable { mutableStateOf(true) }   // panel Layer kanan (landscape)
     var lastTool by rememberSaveable { mutableStateOf(-1) }
     var pendingTemplate by remember { mutableStateOf<TemplateDef?>(null) }
     val snack = remember { SnackbarHostState() }
@@ -206,7 +209,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                     Row(Modifier.fillMaxSize()) {
                         ToolSidebar(toolItems, sidebarExpanded, { sidebarExpanded = !sidebarExpanded }, lastTool)
                         Column(Modifier.weight(1f).fillMaxHeight()) {
-                            TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = layersExpanded, onToggleLayers = { layersExpanded = !layersExpanded })
+                            TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = rightExpanded, onToggleLayers = { rightExpanded = !rightExpanded })
                             Row(Modifier.weight(1f).fillMaxWidth()) {
                                 Box(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp)) {
                                     EditorCanvas(vm, view, Modifier.fillMaxSize())
@@ -215,14 +218,23 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                                         ZoomRow(vm, view)
                                     }
                                 }
-                                Column(Modifier.width(320.dp).fillMaxHeight().padding(end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    strip()
-                                    LayerStrip(vm, Modifier.weight(1f).fillMaxWidth())
-                                    AnimatedVisibility(
-                                        visible = shown != null,
-                                        enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
-                                        exit = ExitTransition.None,
-                                    ) { PanelCard(Modifier.fillMaxWidth().height(h * 0.45f), panel) }
+                                // Panel kanan (alat kontekstual + layer + panel alat): dapat diciutkan menjadi rel ikon kecil.
+                                // Saat menciut, lebar kanvas bertambah otomatis (kanvas memakai weight) dan Fit ikut menyesuaikan.
+                                val rightW by animateDpAsState(if (rightExpanded) 330.dp else 64.dp, spring(dampingRatio = 0.8f, stiffness = 420f), label = "rightpanel")
+                                Box(Modifier.width(rightW).fillMaxHeight().clipToBounds()) {
+                                    if (rightExpanded) {
+                                        Column(Modifier.requiredWidth(330.dp).fillMaxHeight().padding(end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            strip()
+                                            LayerStrip(vm, Modifier.weight(1f).fillMaxWidth(), onMinimize = { rightExpanded = false })
+                                            AnimatedVisibility(
+                                                visible = shown != null,
+                                                enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
+                                                exit = ExitTransition.None,
+                                            ) { PanelCard(Modifier.fillMaxWidth().height(h * 0.45f), panel) }
+                                        }
+                                    } else {
+                                        LayersRail(vm.state.layers.size) { rightExpanded = true }
+                                    }
                                 }
                             }
                         }
@@ -432,6 +444,21 @@ private fun ToolSidebar(items: List<ToolItem>, expanded: Boolean, onToggle: () -
                 Text(stringResource(R.string.sidebar_minimize), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
+    }
+}
+
+/** Panel Layer yang diciutkan: rel ikon kecil (jumlah layer + panah buka). */
+@Composable
+private fun LayersRail(count: Int, onExpand: () -> Unit) {
+    Column(
+        Modifier.fillMaxHeight().width(64.dp).padding(start = 4.dp, end = 10.dp, bottom = 8.dp)
+            .springClick(onClick = onExpand).glass(RoundedCornerShape(22.dp)).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Default.Layers, stringResource(R.string.tab_layers), Modifier.size(26.dp))
+        Text("$count", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        Icon(Icons.Default.ChevronLeft, stringResource(R.string.sidebar_expand), Modifier.size(24.dp))
     }
 }
 
