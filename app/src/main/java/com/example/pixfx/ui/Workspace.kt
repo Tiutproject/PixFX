@@ -14,7 +14,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -142,12 +150,25 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
     var showExport by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf(0) }   // 0 -, 1 bentuk, 2 template, 3 lainnya, 4 pengaturan proyek, 5 filter, 6 objek 3D
     var showCrop by remember { mutableStateOf(false) }
+    var sidebarExpanded by rememberSaveable { mutableStateOf(true) }
+    var lastTool by rememberSaveable { mutableStateOf(-1) }
     var pendingTemplate by remember { mutableStateOf<TemplateDef?>(null) }
     val snack = remember { SnackbarHostState() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) vm.addImages(uris) }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::saveProject) }
     LaunchedEffect(vm.messageRes) { vm.messageRes?.let { snack.showSnackbar(ctx.getString(it)); vm.messageRes = null } }
+    // Fit to Screen saat workspace dibuka dan setiap kali ukuran proyek berubah
+    LaunchedEffect(vm.state.docW, vm.state.docH) { view.fit() }
     val sel = vm.state.selected
+    val toolItems = listOf(
+        ToolItem(Icons.Default.Image, stringResource(R.string.tool_photo)) { lastTool = 0; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        ToolItem(Icons.Default.TextFields, stringResource(R.string.text)) { lastTool = 1; vm.addText(); activeTool = EditTool.STYLE.name },
+        ToolItem(Icons.Default.Category, stringResource(R.string.tool_shape)) { lastTool = 2; sheet = 1 },
+        ToolItem(Icons.Default.Crop, stringResource(R.string.crop)) { lastTool = 3; if (sel?.type == LayerType.IMAGE) { showCrop = true } else { vm.messageRes = R.string.select_image_layer } },
+        ToolItem(Icons.Default.AutoAwesome, stringResource(R.string.tool_filter)) { lastTool = 4; if (sel != null && sel.type != LayerType.GROUP) { sheet = 5 } else { vm.messageRes = R.string.effects_select } },
+        ToolItem(Icons.Default.Dashboard, stringResource(R.string.tool_template)) { lastTool = 5; sheet = 2 },
+        ToolItem(Icons.Default.MoreHoriz, stringResource(R.string.tool_more)) { lastTool = 6; sheet = 3 },
+    )
     val available = sel?.let { toolsFor(it) } ?: emptyList()
     val shown = activeTool?.let { n -> runCatching { EditTool.valueOf(n) }.getOrNull() }?.takeIf { it in available }
 
@@ -155,7 +176,8 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
         BackHandler { showExport = false }
         ExportScreen(vm, onBack = { showExport = false }, onHome = onBack)
     } else {
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snack) }) { pad ->
+        WorkspaceBackdrop(Modifier.fillMaxSize()) {
+        Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snack) }) { pad ->
             val panel: @Composable () -> Unit = {
                 if (sel != null) when (shown) {
                     EditTool.TRANSFORM -> TransformPanel(vm, sel)
@@ -179,26 +201,36 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                 val h = maxHeight
                 val stripH = if (layersExpanded) (h * 0.32f).coerceIn(170.dp, 320.dp) else (h * 0.15f).coerceIn(98.dp, 132.dp)
                 val panelH = (h * 0.30f).coerceIn(170.dp, 250.dp)
-                Column(Modifier.fillMaxSize()) {
-                    TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = layersExpanded, onToggleLayers = { layersExpanded = !layersExpanded })
-                    if (landscape) {
-                        Row(Modifier.weight(1f).fillMaxWidth()) {
-                            Column(Modifier.weight(1f).fillMaxHeight()) {
-                                EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
-                                if (vm.tool == Tool.PEN) PenBar(vm)
-                                ZoomRow(vm, view)
-                                strip()
-                            }
-                            Column(Modifier.width(330.dp).fillMaxHeight().padding(end = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                LayerStrip(vm, Modifier.weight(1f).fillMaxWidth())
-                                AnimatedVisibility(
-                                    visible = shown != null,
-                                    enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
-                                    exit = ExitTransition.None,
-                                ) { PanelCard(Modifier.fillMaxWidth().height(h * 0.45f), panel) }
+                if (landscape) {
+                    // Landscape: sidebar alat vertikal di kiri (mode ramping / lebar), area kerja di kanan
+                    Row(Modifier.fillMaxSize()) {
+                        ToolSidebar(toolItems, sidebarExpanded, { sidebarExpanded = !sidebarExpanded }, lastTool)
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = layersExpanded, onToggleLayers = { layersExpanded = !layersExpanded })
+                            Row(Modifier.weight(1f).fillMaxWidth()) {
+                                Box(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp)) {
+                                    EditorCanvas(vm, view, Modifier.fillMaxSize())
+                                    Column(Modifier.align(Alignment.BottomCenter)) {
+                                        if (vm.tool == Tool.PEN) PenBar(vm)
+                                        ZoomRow(vm, view)
+                                    }
+                                }
+                                Column(Modifier.width(320.dp).fillMaxHeight().padding(end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    strip()
+                                    LayerStrip(vm, Modifier.weight(1f).fillMaxWidth())
+                                    AnimatedVisibility(
+                                        visible = shown != null,
+                                        enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 3 } + fadeIn(),
+                                        exit = ExitTransition.None,
+                                    ) { PanelCard(Modifier.fillMaxWidth().height(h * 0.45f), panel) }
+                                }
                             }
                         }
-                    } else {
+                    }
+                } else {
+                    // Portrait: toolbar tetap di bagian bawah
+                    Column(Modifier.fillMaxSize()) {
+                        TopBar(vm, onBack, onDone = { showExport = true }, onProject = { sheet = 4 }, layersExpanded = layersExpanded, onToggleLayers = { layersExpanded = !layersExpanded })
                         EditorCanvas(vm, view, Modifier.weight(1f).fillMaxWidth())
                         if (vm.tool == Tool.PEN) PenBar(vm)
                         ZoomRow(vm, view)
@@ -209,18 +241,11 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                             enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it / 2 } + fadeIn(),
                             exit = ExitTransition.None,
                         ) { PanelCard(Modifier.fillMaxWidth().height(panelH), panel) }
+                        BottomToolbar(toolItems, lastTool)
                     }
-                    BottomToolbar(
-                        onPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        onText = { vm.addText(); activeTool = EditTool.STYLE.name },
-                        onShape = { sheet = 1 },
-                        onCrop = { if (sel?.type == LayerType.IMAGE) { showCrop = true } else { vm.messageRes = R.string.select_image_layer } },
-                        onFilter = { if (sel != null && sel.type != LayerType.GROUP) { sheet = 5 } else { vm.messageRes = R.string.effects_select } },
-                        onTemplate = { sheet = 2 },
-                        onMore = { sheet = 3 },
-                    )
                 }
             }
+        }
         }
     }
 
@@ -264,7 +289,7 @@ private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, 
             }
         } else PxIconButton(Icons.Default.Close, stringResource(R.string.cancel)) { onBack() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.springClick { menu = true }) {
+            Surface(shape = RoundedCornerShape(14.dp), color = Color.Transparent, modifier = Modifier.glass(RoundedCornerShape(14.dp)).springClick { menu = true }) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         (if (wide) stringResource(R.string.canvas_edit) else stringResource(R.string.canvas_short)) + " · " + ratioLabel(s.docW, s.docH),
@@ -300,7 +325,7 @@ private fun TopBar(vm: EditorViewModel, onBack: () -> Unit, onDone: () -> Unit, 
 private fun ZoomRow(vm: EditorViewModel, view: ViewState) {
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface(Modifier.glass(RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), color = Color.Transparent) {
             Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PxIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo), vm.canUndo) { vm.undo() }
                 PxIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo), vm.canRedo) { vm.redo() }
@@ -310,6 +335,7 @@ private fun ZoomRow(vm: EditorViewModel, view: ViewState) {
                         Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                     DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.zoom_fit)) }, onClick = { view.fit(); menu = false })
                         listOf(25, 50, 100, 200, 400).forEach { z -> DropdownMenuItem(text = { Text("$z%") }, onClick = { view.zoom = z / 100f; menu = false }) }
                     }
                 }
@@ -327,9 +353,11 @@ private fun ToolStrip(tools: List<EditTool>, active: EditTool?, onPick: (EditToo
     ) {
         tools.forEach { t ->
             val on = t == active
+            val shape = RoundedCornerShape(14.dp)
             Box(
-                Modifier.springClick { onPick(t) }.clip(RoundedCornerShape(14.dp))
-                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
+                Modifier.springClick { onPick(t) }.clip(shape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (on) 0.9f else 0.28f), shape)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -343,34 +371,88 @@ private fun ToolStrip(tools: List<EditTool>, active: EditTool?, onPick: (EditToo
 
 @Composable
 private fun PanelCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(modifier.padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    val shape = RoundedCornerShape(20.dp)
+    Surface(modifier.padding(horizontal = 12.dp, vertical = 4.dp).glass(shape), shape = shape, color = Color.Transparent) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) { content() }
     }
 }
 
+/** Satu alat di toolbar bawah (portrait) dan sidebar (landscape) memakai definisi yang sama. */
+private class ToolItem(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+
 @Composable
-private fun BottomToolbar(onPhoto: () -> Unit, onText: () -> Unit, onShape: () -> Unit, onCrop: () -> Unit, onFilter: () -> Unit, onTemplate: () -> Unit, onMore: () -> Unit) {
-    val items: List<Triple<ImageVector, String, () -> Unit>> = listOf(
-        Triple(Icons.Default.Image, stringResource(R.string.tool_photo), onPhoto),
-        Triple(Icons.Default.TextFields, stringResource(R.string.text), onText),
-        Triple(Icons.Default.Category, stringResource(R.string.tool_shape), onShape),
-        Triple(Icons.Default.Crop, stringResource(R.string.crop), onCrop),
-        Triple(Icons.Default.AutoAwesome, stringResource(R.string.tool_filter), onFilter),
-        Triple(Icons.Default.Dashboard, stringResource(R.string.tool_template), onTemplate),
-        Triple(Icons.Default.MoreHoriz, stringResource(R.string.tool_more), onMore),
-    )
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
+private fun BottomToolbar(items: List<ToolItem>, activeIndex: Int) {
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    Surface(Modifier.glass(shape), shape = shape, color = Color.Transparent) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.padding(top = 6.dp).width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary))
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-                items.forEach { (icon, label, action) ->
-                    Column(Modifier.weight(1f).springClick(onClick = action).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(icon, label, Modifier.size(24.dp))
-                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                items.forEachIndexed { i, it ->
+                    val on = i == activeIndex
+                    Column(Modifier.weight(1f).springClick(onClick = it.onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(it.icon, it.label, Modifier.size(24.dp).bounceWhen(on), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text(it.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+    }
+}
+
+/** Sidebar alat landscape: mode ramping (ikon saja) atau lebar (ikon + nama), dengan indikator alat aktif di sisi kiri. */
+@Composable
+private fun ToolSidebar(items: List<ToolItem>, expanded: Boolean, onToggle: () -> Unit, activeIndex: Int) {
+    val width by animateDpAsState(if (expanded) 188.dp else 72.dp, spring(dampingRatio = 0.75f, stiffness = 420f), label = "sidebar")
+    val compact = LocalConfiguration.current.screenHeightDp < 420
+    val rowH = if (compact) 40.dp else 46.dp
+    val line = Brush.horizontalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), Color.Transparent))
+    Column(
+        Modifier.width(width).fillMaxHeight().padding(8.dp).glass(RoundedCornerShape(26.dp)).padding(vertical = 10.dp, horizontal = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixFXBadge(36.dp)
+            AnimatedVisibility(expanded, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                Text("PixFX", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, maxLines = 1)
+            }
+        }
+        Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(line))
+        AnimatedVisibility(expanded) {
+            Text(stringResource(R.string.sidebar_tools).uppercase(), Modifier.padding(start = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items.forEachIndexed { i, it -> SidebarRow(it, expanded, i == activeIndex, rowH) }
+        }
+        Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(line))
+        Row(
+            Modifier.fillMaxWidth().height(rowH).springClick(onClick = onToggle).clip(RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (expanded) Icons.Default.ChevronLeft else Icons.Default.ChevronRight, stringResource(if (expanded) R.string.sidebar_minimize else R.string.sidebar_expand), Modifier.size(24.dp))
+            AnimatedVisibility(expanded, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                Text(stringResource(R.string.sidebar_minimize), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidebarRow(item: ToolItem, expanded: Boolean, active: Boolean, height: Dp) {
+    Box(Modifier.fillMaxWidth().height(height)) {
+        Row(
+            Modifier.matchParentSize().springClick(onClick = item.onClick).clip(RoundedCornerShape(14.dp))
+                .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(item.icon, item.label, Modifier.size(24.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            AnimatedVisibility(expanded, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                Text(
+                    item.label, Modifier.padding(start = 12.dp), maxLines = 1, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (active) Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
     }
 }
 

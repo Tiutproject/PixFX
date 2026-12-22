@@ -105,6 +105,8 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.ui.graphics.toArgb
 import com.example.pixfx.model.Compositor
 import com.example.pixfx.model.RenderCtx
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -117,6 +119,16 @@ private fun viewport(w: Float, h: Float, docW: Int, docH: Int, zoom: Float = 1f,
     val base = min((w - pad * 2) / docW, (h - pad * 2) / docH).coerceAtLeast(0.01f)
     val sc = base * zoom
     return Viewport(sc, (w - docW * sc) / 2 + panX, (h - docH * sc) / 2 + panY)
+}
+
+/** Jaga agar kanvas tidak bisa digeser sampai hilang dari area preview (selalu tersisa bagian yang terlihat). */
+private fun clampPan(view: ViewState, w: Float, h: Float, docW: Int, docH: Int) {
+    val base = min((w - 48f) / docW, (h - 48f) / docH).coerceAtLeast(0.01f)
+    val sc = base * view.zoom
+    val mx = ((docW * sc + w) / 2f - 64f).coerceAtLeast(0f)
+    val my = ((docH * sc + h) / 2f - 64f).coerceAtLeast(0f)
+    view.panX = view.panX.coerceIn(-mx, mx)
+    view.panY = view.panY.coerceIn(-my, my)
 }
 
 internal class ViewState {
@@ -132,9 +144,15 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
     val checkB = MaterialTheme.colorScheme.surfaceContainer.toArgb()
     val frameColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    Box(modifier.background(MaterialTheme.colorScheme.background)) {
+    val glow = MaterialTheme.colorScheme.primary
+    val panel = RoundedCornerShape(20.dp)
+    // area preview tetap: panel gelap berbingkai; kanvas selalu di tengah dan dipotong di dalam area ini
+    Box(
+        modifier.padding(horizontal = 10.dp, vertical = 2.dp).clip(panel).background(PreviewBg)
+            .border(1.dp, Brush.linearGradient(listOf(glow.copy(alpha = 0.45f), glow.copy(alpha = 0.06f), glow.copy(alpha = 0.25f))), panel),
+    ) {
         Canvas(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val vp = viewport(size.width.toFloat(), size.height.toFloat(), vm.state.docW, vm.state.docH, view.zoom, view.panX, view.panY)
@@ -176,6 +194,7 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
                                     view.panX = c.x - (c.x - view.panX) * k + pan.x
                                     view.panY = c.y - (c.y - view.panY) * k + pan.y
                                     view.zoom = z
+                                    clampPan(view, size.width.toFloat(), size.height.toFloat(), vm.state.docW, vm.state.docH)
                                 }
                                 ev.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
@@ -219,6 +238,11 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
                 c.restore()
             }
             // batas workspace = ukuran resolusi yang dipilih
+            drawRect(
+                color = frameColor.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(vp.ox - 3.dp.toPx(), vp.oy - 3.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(s.docW * vp.scale + 6.dp.toPx(), s.docH * vp.scale + 6.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx()),
+            )
             drawRect(
                 color = frameColor, topLeft = androidx.compose.ui.geometry.Offset(vp.ox, vp.oy),
                 size = androidx.compose.ui.geometry.Size(s.docW * vp.scale, s.docH * vp.scale),

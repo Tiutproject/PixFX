@@ -250,4 +250,7 @@
     <string name="stretch_h">Estirar H</string>
     <string name="transparent">Transparente</string>
     <string name="layer_reorder_hint">Mantén 0,7 s y arrastra para reordenar</string>
+    <string name="sidebar_tools">Herramientas</string>
+    <string name="sidebar_minimize">Minimizar</string>
+    <string name="sidebar_expand">Expandir</string>
 </resources>

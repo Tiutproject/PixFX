@@ -250,4 +250,7 @@
     <string name="stretch_h">Regang T</string>
     <string name="transparent">Transparan</string>
     <string name="layer_reorder_hint">Tahan 0,7 dtk lalu geser untuk mengurutkan</string>
+    <string name="sidebar_tools">Alat</string>
+    <string name="sidebar_minimize">Ciutkan</string>
+    <string name="sidebar_expand">Perluas</string>
 </resources>

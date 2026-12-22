@@ -87,7 +87,7 @@ fun LayerStrip(vm: EditorViewModel, modifier: Modifier) {
     fun flat(parent: Long?, depth: Int): List<Pair<Layer, Int>> =
         s.layers.filter { it.parentId == parent }.asReversed().flatMap { listOf(it to depth) + if (it.type == LayerType.GROUP) flat(it.id, depth + 1) else emptyList() }
 
-    Surface(modifier, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier.glass(RoundedCornerShape(18.dp)), shape = RoundedCornerShape(18.dp), color = androidx.compose.ui.graphics.Color.Transparent) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${stringResource(R.string.tab_layers)} (${s.layers.size})", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -104,7 +104,7 @@ fun LayerStrip(vm: EditorViewModel, modifier: Modifier) {
                             Modifier.fillMaxWidth().height(rowH).padding(start = (depth * 16).dp).zIndex(if (dragging) 1f else 0f)
                                 .graphicsLayer { translationY = if (dragging) dragOffset else 0f; val k = if (dragging) 1.03f else 1f; scaleX = k; scaleY = k; shadowElevation = if (dragging) 24f else 0f }
                                 .clip(shape)
-                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer),
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
