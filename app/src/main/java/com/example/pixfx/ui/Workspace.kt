@@ -18,6 +18,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.draw.clipToBounds
@@ -126,9 +133,14 @@ private fun ratioLabel(w: Int, h: Int): String {
 }
 
 /** Alat yang muncul untuk layer terpilih (mirip Alight Motion). */
-private enum class EditTool(val label: Int) {
-    TRANSFORM(R.string.tab_transform), STYLE(R.string.tab_text_graphics), ADJUST(R.string.tab_adjust), REMOVEBG(R.string.tab_removebg),
-    EFFECTS(R.string.tab_effects), SOLID(R.string.tab_3d), ACTIONS(R.string.tab_layer_actions),
+private enum class EditTool(val label: Int, val icon: ImageVector) {
+    TRANSFORM(R.string.tab_transform, Icons.Default.OpenWith),
+    STYLE(R.string.tab_text_graphics, Icons.Default.Palette),
+    ADJUST(R.string.tab_adjust, Icons.Default.Tune),
+    REMOVEBG(R.string.tab_removebg, Icons.Default.AutoFixHigh),
+    EFFECTS(R.string.tab_effects, Icons.Default.BlurOn),
+    SOLID(R.string.tab_3d, Icons.Default.ViewInAr),
+    ACTIONS(R.string.tab_layer_actions, Icons.Default.ContentCopy),
 }
 
 private fun toolsFor(l: Layer): List<EditTool> = when (l.type) {
@@ -360,21 +372,22 @@ private fun ZoomRow(vm: EditorViewModel, view: ViewState) {
 @Composable
 private fun ToolStrip(tools: List<EditTool>, active: EditTool?, onPick: (EditTool) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         tools.forEach { t ->
             val on = t == active
             val shape = RoundedCornerShape(14.dp)
             Box(
-                Modifier.springClick { onPick(t) }.clip(shape)
+                Modifier.size(46.dp).springClick { onPick(t) }.clip(shape)
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f))
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (on) 0.9f else 0.28f), shape)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (on) 0.9f else 0.28f), shape),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    stringResource(t.label), Modifier.bounceWhen(on), maxLines = 1, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
-                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    t.icon, stringResource(t.label), Modifier.size(22.dp).bounceWhen(on),
+                    tint = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

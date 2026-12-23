@@ -84,3 +84,6 @@ Unggah `update.zip` ke root repo -> workflow **Apply update** membongkarnya, lal
 
 ## v1.7.1
 - Landscape: panel kanan (layer + alat kontekstual + panel alat) bisa diciutkan menjadi rel ikon kecil (jumlah layer) dan dibuka kembali; kanvas melebar otomatis. Ikon Layer di bar atas juga menciutkan/membuka panel ini
+
+## v1.7.2
+- Strip alat kontekstual menjadi deretan ikon minimalis yang bisa ditekan (label tetap tersedia sebagai deskripsi aksesibilitas)
