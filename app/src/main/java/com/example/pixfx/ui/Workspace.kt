@@ -173,6 +173,8 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris -> if (uris.isNotEmpty()) vm.addImages(uris) }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { it?.let(vm::saveProject) }
     LaunchedEffect(vm.messageRes) { vm.messageRes?.let { snack.showSnackbar(ctx.getString(it)); vm.messageRes = null } }
+    LaunchedEffect(vm.controllerZoom) { view.zoom = vm.controllerZoom.coerceIn(0.2f, 16f) }
+    LaunchedEffect(vm.controllerSettingsRequested) { if (vm.controllerSettingsRequested) { vm.controllerSettingsRequested = false; onOpenSettings() } }
     // Fit to Screen saat workspace dibuka dan setiap kali ukuran proyek berubah
     LaunchedEffect(vm.state.docW, vm.state.docH) { view.fit() }
     val sel = vm.state.selected
@@ -251,6 +253,7 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                                 }
                             }
                         }
+                        Text("DS4  D-pad/LS: alat & layer   R1/R2: layer   RS: zoom   ✕: OK   ○: kembali   △: undo   □: redo   SELECT: simpan   START: setting", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 } else {
                     // Portrait: toolbar tetap di bagian bawah
