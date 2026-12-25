@@ -52,20 +52,20 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, if (controllerMode == ControllerMode.UI) "Controller: UI" else "Controller: Canvas", Toast.LENGTH_SHORT).show()
                     return true
                 }
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
-                KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> {
-                    if (controllerMode == ControllerMode.UI && vm.currentId != null) {
-                        when (event.keyCode) {
-                            KeyEvent.KEYCODE_DPAD_UP -> vm.undo()
-                            KeyEvent.KEYCODE_DPAD_DOWN -> vm.redo()
-                            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X -> vm.duplicateSelected()
-                            KeyEvent.KEYCODE_BUTTON_B -> vm.commitLive()
-                            KeyEvent.KEYCODE_BUTTON_Y -> vm.resetTransform()
-                        }
+                KeyEvent.KEYCODE_BUTTON_A -> {
+                    if (controllerMode == ControllerMode.CANVAS && vm.currentId != null) {
+                        vm.commitLive()
                         return true
                     }
+                }
+                KeyEvent.KEYCODE_BUTTON_B -> {
+                    if (vm.currentId != null) { vm.commitLive(); return true }
+                }
+                KeyEvent.KEYCODE_BUTTON_X -> {
+                    if (vm.currentId != null) { vm.duplicateSelected(); return true }
+                }
+                KeyEvent.KEYCODE_BUTTON_Y -> {
+                    if (vm.currentId != null) { vm.resetTransform(); return true }
                 }
             }
         }
@@ -93,10 +93,15 @@ class MainActivity : AppCompatActivity() {
                 }
             } else if (abs(lx) > 0.65f || abs(ly) > 0.65f) {
                 val now = System.currentTimeMillis()
-                if (now - lastUiMove > 220) {
+                if (now - lastUiMove > 240) {
                     lastUiMove = now
-                    if (ly < -0.65f) vm.undo() else if (ly > 0.65f) vm.redo()
-                    else if (lx < -0.65f) vm.moveOrder(-1) else vm.moveOrder(1)
+                    val code = if (abs(ly) > abs(lx)) {
+                        if (ly < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+                    } else {
+                        if (lx < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                    }
+                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
                 }
                 return true
             }
