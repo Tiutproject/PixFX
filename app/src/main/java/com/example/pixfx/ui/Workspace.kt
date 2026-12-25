@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.scaleIn
@@ -387,7 +386,7 @@ private fun ToolStrip(tools: List<EditTool>, active: EditTool?, onPick: (EditToo
             val on = t == active
             val shape = RoundedCornerShape(14.dp)
             Box(
-                Modifier.size(46.dp).focusable().springClick { onPick(t) }.clip(shape)
+                Modifier.size(46.dp).springClick { onPick(t) }.clip(shape)
                     .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f))
                     .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (on) 0.9f else 0.28f), shape),
                 contentAlignment = Alignment.Center,
@@ -421,7 +420,7 @@ private fun BottomToolbar(items: List<ToolItem>, activeIndex: Int) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                 items.forEachIndexed { i, it ->
                     val on = i == activeIndex
-                    Column(Modifier.weight(1f).focusable().springClick(onClick = it.onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).springClick(onClick = it.onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(it.icon, it.label, Modifier.size(24.dp).bounceWhen(on), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         Text(it.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -456,7 +455,7 @@ private fun ToolSidebar(items: List<ToolItem>, expanded: Boolean, onToggle: () -
         }
         Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(line))
         Row(
-            Modifier.fillMaxWidth().height(rowH).focusable().springClick(onClick = onToggle).clip(RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
+            Modifier.fillMaxWidth().height(rowH).springClick(onClick = onToggle).clip(RoundedCornerShape(14.dp)).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(if (expanded) Icons.Default.ChevronLeft else Icons.Default.ChevronRight, stringResource(if (expanded) R.string.sidebar_minimize else R.string.sidebar_expand), Modifier.size(24.dp))
@@ -472,7 +471,7 @@ private fun ToolSidebar(items: List<ToolItem>, expanded: Boolean, onToggle: () -
 private fun LayersRail(count: Int, onExpand: () -> Unit) {
     Column(
         Modifier.fillMaxHeight().width(64.dp).padding(start = 4.dp, end = 10.dp, bottom = 8.dp)
-            .focusable().springClick(onClick = onExpand).glass(RoundedCornerShape(22.dp)).padding(vertical = 12.dp),
+            .springClick(onClick = onExpand).glass(RoundedCornerShape(22.dp)).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Default.Layers, stringResource(R.string.tab_layers), Modifier.size(26.dp))
@@ -486,7 +485,7 @@ private fun LayersRail(count: Int, onExpand: () -> Unit) {
 private fun SidebarRow(item: ToolItem, expanded: Boolean, active: Boolean, height: Dp) {
     Box(Modifier.fillMaxWidth().height(height)) {
         Row(
-            Modifier.matchParentSize().focusable().springClick(onClick = item.onClick).clip(RoundedCornerShape(14.dp))
+            Modifier.matchParentSize().springClick(onClick = item.onClick).clip(RoundedCornerShape(14.dp))
                 .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

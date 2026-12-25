@@ -1,5 +1,9 @@
 package com.example.pixfx.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,7 +51,11 @@ fun Modifier.springClick(enabled: Boolean = true, onClick: () -> Unit): Modifier
         targetValue = if (pressed && !reduced) 0.93f else 1f,
         animationSpec = if (reduced) snap() else spring(dampingRatio = 0.4f, stiffness = 520f), label = "press",
     )
+    var focused by remember { mutableStateOf(false) }
+    val ring = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent
     this.graphicsLayer { scaleX = scale; scaleY = scale }
+        .onFocusChanged { focused = it.isFocused }
+        .border(2.dp, ring, RoundedCornerShape(14.dp))
         .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
 }
 
