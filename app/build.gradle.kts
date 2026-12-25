@@ -16,6 +16,9 @@ android {
     }
     buildTypes {
         release {
+            // Signed with the standard debug key so the release APK can be installed directly
+            // for sideload testing; this is not a Play Store production signing key.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
