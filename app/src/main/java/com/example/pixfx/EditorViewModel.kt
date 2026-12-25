@@ -68,6 +68,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var clipboard: List<Layer> = emptyList()
     var hasClipboard by mutableStateOf(false); private set
     var exporting by mutableStateOf(false); private set
+    // Input controller Bluetooth (DualShock 4 / Android gamepad)
+    var controllerZoom by mutableStateOf(1f)
+    var controllerSettingsRequested by mutableStateOf(false)
 
     init { Compositor.onInvalidate = { renderTick++ } }
 
@@ -344,6 +347,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun select(id: Long) { state = state.copy(selectedId = id) }
+
+    fun selectAdjacentLayer(delta: Int) {
+        val layers = state.layers.filter { !it.locked }
+        if (layers.isEmpty()) return
+        val index = layers.indexOfFirst { it.id == state.selectedId }.let { if (it < 0) 0 else it }
+        val next = (index + delta).mod(layers.size)
+        select(layers[next].id)
+    }
 
     fun transformSelected(dx: Float, dy: Float, zoom: Float, rotDeg: Float) {
         val sel = state.selected ?: return
