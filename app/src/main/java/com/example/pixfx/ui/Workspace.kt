@@ -252,8 +252,8 @@ fun EditorScreen(vm: EditorViewModel, onBack: () -> Unit, onOpenFonts: () -> Uni
                                     }
                                 }
                             }
+                            Text("DS4  D-pad/LS: alat & layer   R1/R2: layer   RS: zoom   ✕: OK   ○: kembali   △: undo   □: redo   SELECT: simpan   START: setting", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        Text("DS4  D-pad/LS: alat & layer   R1/R2: layer   RS: zoom   ✕: OK   ○: kembali   △: undo   □: redo   SELECT: simpan   START: setting", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 } else {
                     // Portrait: toolbar tetap di bagian bawah
