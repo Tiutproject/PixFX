@@ -166,6 +166,7 @@ object LayerRenderer {
                 val sw = if (open) max(l.strokeWidth, 1f) else l.strokeWidth
                 if (sw > 0f) {
                     p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND; p.color = l.stroke
+                    if (l.type == LayerType.PATH) p.applyBrush(l.brush)
                     c.drawPath(path, p)
                 }
             }

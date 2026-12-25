@@ -1,7 +1,9 @@
 package com.example.pixfx.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -41,5 +43,9 @@ private val Light = lightColorScheme(
 @Composable
 fun AppTheme(themeMode: Int, content: @Composable () -> Unit) {
     val dark = when (themeMode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    val scheme = if (dark) Dark else Light
+    MaterialTheme(colorScheme = scheme) {
+        // Warna teks/ikon default; tanpa ini Compose memakai hitam di luar Surface.
+        CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+    }
 }

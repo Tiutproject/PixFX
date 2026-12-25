@@ -2,6 +2,8 @@
 
 package com.example.pixfx.ui
 
+import com.example.pixfx.model.BrushNames
+import androidx.compose.material3.Slider
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -504,7 +506,16 @@ private fun SidebarRow(item: ToolItem, expanded: Boolean, active: Boolean, heigh
 
 @Composable
 private fun PenBar(vm: EditorViewModel) {
+    val qr = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::importIbisBrush) }
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Column {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            BrushNames.forEachIndexed { i, n ->
+                TextButton(onClick = { vm.penStyle = i }) { Text(if (vm.penStyle == i) "● $n" else n) }
+            }
+            TextButton(onClick = { qr.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Impor QR ibisPaint") }
+        }
+        Slider(vm.penWidth.coerceIn(1f, 200f), { vm.penWidth = it }, Modifier.padding(horizontal = 14.dp).height(28.dp), valueRange = 1f..200f)
         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.pen_mode), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -514,6 +525,7 @@ private fun PenBar(vm: EditorViewModel) {
             }
             Spacer(Modifier.width(10.dp))
             Button(onClick = { vm.tool = Tool.SELECT }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) { Text(stringResource(R.string.done)) }
+        }
         }
     }
 }

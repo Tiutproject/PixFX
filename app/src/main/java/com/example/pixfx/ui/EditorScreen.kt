@@ -1,5 +1,6 @@
 package com.example.pixfx.ui
 
+import com.example.pixfx.model.applyBrush
 import android.graphics.Paint
 import android.graphics.Path
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -227,6 +228,8 @@ internal fun EditorCanvas(vm: EditorViewModel, view: ViewState, modifier: Modifi
                     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE; color = vm.penColor; strokeWidth = vm.penWidth
                         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+                        alpha = (alpha * vm.penOpacity).toInt()
+                        applyBrush(vm.penStyle)
                     }
                     c.drawPath(path, p)
                 }

@@ -82,6 +82,7 @@ data class Layer(
     val textBgPadding: Float = 20f,
     // path bebas (relatif terhadap pusat layer)
     val points: List<PointF> = emptyList(),
+    val brush: Int = 0,
     // stiker vektor (path 0..100)
     val pathData: String = "",
     // gambar

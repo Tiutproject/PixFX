@@ -31,7 +31,7 @@ object ProjectIO {
                 put("id", l.id); put("type", l.type.name); put("name", l.name)
                 put("x", l.x.toDouble()); put("y", l.y.toDouble()); put("w", l.w.toDouble()); put("h", l.h.toDouble())
                 put("rotation", l.rotation.toDouble()); put("scale", l.scale.toDouble()); put("opacity", l.opacity.toDouble())
-                put("fill", l.fill); put("stroke", l.stroke); put("strokeWidth", l.strokeWidth.toDouble())
+                put("fill", l.fill); put("stroke", l.stroke); put("strokeWidth", l.strokeWidth.toDouble()); put("brush", l.brush)
                 put("corner", l.corner.toDouble()); put("shadow", l.shadow); put("visible", l.visible)
                 put("text", l.text); put("textSize", l.textSize.toDouble()); put("bold", l.bold); put("italic", l.italic)
                 put("fontFile", l.fontPath?.let { File(it).name } ?: JSONObject.NULL)
@@ -95,7 +95,7 @@ object ProjectIO {
                 w = o.getDouble("w").toFloat(), h = o.getDouble("h").toFloat(),
                 rotation = o.getDouble("rotation").toFloat(), scale = o.getDouble("scale").toFloat(),
                 opacity = o.getDouble("opacity").toFloat(),
-                fill = o.getInt("fill"), stroke = o.getInt("stroke"), strokeWidth = o.getDouble("strokeWidth").toFloat(),
+                fill = o.getInt("fill"), stroke = o.getInt("stroke"), strokeWidth = o.getDouble("strokeWidth").toFloat(), brush = o.optInt("brush", 0),
                 corner = o.getDouble("corner").toFloat(), visible = o.getBoolean("visible"),
                 text = o.getString("text"), textSize = o.getDouble("textSize").toFloat(),
                 bold = o.getBoolean("bold"), italic = o.getBoolean("italic"),

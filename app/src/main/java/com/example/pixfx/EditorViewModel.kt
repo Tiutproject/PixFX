@@ -1,5 +1,7 @@
 package com.example.pixfx
 
+import com.example.pixfx.data.IbisBrush
+import android.widget.Toast
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -60,6 +62,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var draft by mutableStateOf<List<PointF>>(emptyList()); private set
     var penColor by mutableStateOf(Color.BLACK)
     var penWidth by mutableStateOf(12f)
+    var penStyle by mutableStateOf(0)
+    var penOpacity by mutableStateOf(1f)
+
+    fun importIbisBrush(uri: Uri) {
+        viewModelScope.launch {
+            val brush = withContext(Dispatchers.IO) {
+                runCatching { IbisBrush.read(decode(uri)!!) }.getOrNull()
+            }
+            val app = getApplication<Application>()
+            if (brush != null) { penWidth = brush.width; penOpacity = brush.opacity }
+            Toast.makeText(app, if (brush != null) "Brush diimpor: ${brush.width.toInt()} px, ${(brush.opacity * 100).toInt()}%"
+                else "QR brush ibisPaint tidak terbaca", Toast.LENGTH_LONG).show()
+        }
+    }
     var canUndo by mutableStateOf(false); private set
     var canRedo by mutableStateOf(false); private set
     var messageRes by mutableStateOf<Int?>(null)
@@ -325,7 +341,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val cx = (minX + maxX) / 2; val cy = (minY + maxY) / 2
         add(Layer(id = nextId++, type = LayerType.PATH, name = "Path", x = cx, y = cy,
             w = max(maxX - minX, 1f), h = max(maxY - minY, 1f), stroke = penColor, strokeWidth = penWidth,
-            points = pts.map { PointF(it.x - cx, it.y - cy) }))
+            points = pts.map { PointF(it.x - cx, it.y - cy) }, brush = penStyle, opacity = penOpacity))
     }
 
     // ---------- seleksi & transformasi ----------
