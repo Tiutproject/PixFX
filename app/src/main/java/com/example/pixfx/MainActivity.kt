@@ -52,20 +52,54 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, if (controllerMode == ControllerMode.UI) "Controller: UI" else "Controller: Canvas", Toast.LENGTH_SHORT).show()
                     return true
                 }
+                // PlayStation Cross = Android BUTTON_A (confirm/activate)
                 KeyEvent.KEYCODE_BUTTON_A -> {
                     if (controllerMode == ControllerMode.CANVAS && vm.currentId != null) {
                         vm.commitLive()
                         return true
                     }
                 }
+                // PlayStation Circle = Android BUTTON_B (back/cancel)
                 KeyEvent.KEYCODE_BUTTON_B -> {
-                    if (vm.currentId != null) { vm.commitLive(); return true }
+                    onBackPressedDispatcher.onBackPressed()
+                    return true
                 }
+                // PlayStation Square = Android BUTTON_X (redo)
                 KeyEvent.KEYCODE_BUTTON_X -> {
-                    if (vm.currentId != null) { vm.duplicateSelected(); return true }
+                    if (vm.currentId != null) { vm.redo(); return true }
                 }
+                // PlayStation Triangle = Android BUTTON_Y (undo)
                 KeyEvent.KEYCODE_BUTTON_Y -> {
-                    if (vm.currentId != null) { vm.resetTransform(); return true }
+                    if (vm.currentId != null) { vm.undo(); return true }
+                }
+                KeyEvent.KEYCODE_BUTTON_R1 -> {
+                    if (vm.currentId != null) { vm.selectAdjacentLayer(1); return true }
+                }
+                KeyEvent.KEYCODE_BUTTON_R2 -> {
+                    if (vm.currentId != null) { vm.selectAdjacentLayer(-1); return true }
+                }
+                KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                    if (vm.currentId != null) {
+                        vm.saveNow()
+                        Toast.makeText(this, "Proyek disimpan", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_BUTTON_START -> {
+                    vm.controllerSettingsRequested = true
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (vm.currentId != null) { vm.selectAdjacentLayer(-1); return true }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (vm.currentId != null) { vm.selectAdjacentLayer(1); return true }
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (vm.currentId != null) { vm.tool = Tool.SELECT; return true }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (vm.currentId != null) { vm.tool = Tool.PEN; return true }
                 }
             }
         }
@@ -78,20 +112,11 @@ class MainActivity : AppCompatActivity() {
         if (isPad && event.action == MotionEvent.ACTION_MOVE && vm.currentId != null) {
             val lx = event.getAxisValue(MotionEvent.AXIS_X)
             val ly = event.getAxisValue(MotionEvent.AXIS_Y)
-            val rx = event.getAxisValue(MotionEvent.AXIS_RX)
             val ry = event.getAxisValue(MotionEvent.AXIS_RY)
-            if (controllerMode == ControllerMode.CANVAS) {
-                val dead = 0.18f
-                val dx = if (abs(lx) > dead) lx * 12f else 0f
-                val dy = if (abs(ly) > dead) ly * 12f else 0f
-                val zoom = if (abs(ry) > dead) (1f - ry * 0.012f).coerceIn(0.97f, 1.03f) else 1f
-                val rot = if (abs(rx) > dead) rx * 1.5f else 0f
-                if (dx != 0f || dy != 0f || zoom != 1f || rot != 0f) {
-                    vm.transformSelected(dx, dy, zoom, rot)
-                    vm.commitLive()
-                    return true
-                }
-            } else if (abs(lx) > 0.65f || abs(ly) > 0.65f) {
+            val dead = 0.20f
+
+            // Left stick emits DPAD navigation in UI mode; canvas mode keeps it for direct canvas movement.
+            if (controllerMode == ControllerMode.UI && (abs(lx) > 0.65f || abs(ly) > 0.65f)) {
                 val now = System.currentTimeMillis()
                 if (now - lastUiMove > 240) {
                     lastUiMove = now
@@ -103,6 +128,12 @@ class MainActivity : AppCompatActivity() {
                     super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
                     super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
                 }
+                return true
+            }
+
+            // Right stick vertical axis controls workspace canvas zoom, not the selected layer size.
+            if (abs(ry) > dead) {
+                vm.controllerZoom = (vm.controllerZoom * (1f - ry * 0.018f)).coerceIn(0.2f, 16f)
                 return true
             }
         }
