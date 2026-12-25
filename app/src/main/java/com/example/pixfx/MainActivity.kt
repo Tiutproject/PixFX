@@ -1,6 +1,7 @@
 package com.example.pixfx
 
 import android.os.Bundle
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -105,6 +106,9 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_BUTTON_R1 -> {
                     if (vm.currentId != null) { vm.selectAdjacentLayer(1); return true }
                 }
+                KeyEvent.KEYCODE_BUTTON_L1 -> {
+                    if (vm.currentId != null) { vm.selectAdjacentLayer(-1); return true }
+                }
                 KeyEvent.KEYCODE_BUTTON_R2 -> {
                     if (vm.currentId != null) { vm.selectAdjacentLayer(-1); return true }
                 }
@@ -126,44 +130,83 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    private var moveX = 0f
+    private var moveY = 0f
+    private var turn = 0f
+    private var zoomAxis = 0f
+    private var looping = false
+    private var lastFrame = 0L
+
+    private fun deadZone(v: Float) = if (abs(v) < 0.20f) 0f else v
+
+    /** Berjalan tiap frame selama analog ditahan, karena MotionEvent hanya datang saat nilai berubah. */
+    private val stickLoop = object : Choreographer.FrameCallback {
+        override fun doFrame(time: Long) {
+            val step = if (lastFrame == 0L) 1f else ((time - lastFrame) / 16_666_667f).coerceIn(0f, 3f)
+            lastFrame = time
+            val active = vm.currentId != null && (moveX != 0f || moveY != 0f || turn != 0f || zoomAxis != 0f)
+            if (!active) { stopSticks(); return }
+            if (moveX != 0f || moveY != 0f || turn != 0f) {
+                val speed = vm.state.docW * 0.006f * step
+                vm.transformSelected(moveX * speed, moveY * speed, 1f, turn * 2f * step)
+            }
+            if (zoomAxis != 0f) vm.controllerZoom *= 1f - zoomAxis * 0.02f * step
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun stopSticks() {
+        if (!looping) return
+        looping = false
+        Choreographer.getInstance().removeFrameCallback(stickLoop)
+        vm.commitLive() // satu gerakan analog = satu langkah undo
+    }
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        val isPad = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
-            event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+        val isPad = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
         if (isPad && event.action == MotionEvent.ACTION_MOVE && vm.currentId != null) {
-            val device = event.device
             val lx = event.getAxisValue(MotionEvent.AXIS_X)
             val ly = event.getAxisValue(MotionEvent.AXIS_Y)
             val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
             val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-            // DS4 Bluetooth Android reports right stick as RZ/ Z on some ROMs,
-            // and RX/RY on others. Prefer whichever axis has the stronger signal.
-            val ry = listOf(
-                event.getAxisValue(MotionEvent.AXIS_RY),
-                event.getAxisValue(MotionEvent.AXIS_RZ),
-                event.getAxisValue(MotionEvent.AXIS_Z)
-            ).maxByOrNull { abs(it) } ?: 0f
-            val dead = 0.20f
+            // Analog kanan: Z/RZ; RX/RY hanya dipakai bila perangkat tidak punya Z/RZ
+            // (pada DS4, RX/RY bisa berarti L2/R2).
+            val hasZ = event.device?.getMotionRange(MotionEvent.AXIS_Z) != null &&
+                event.device?.getMotionRange(MotionEvent.AXIS_RZ) != null
+            val rx = event.getAxisValue(if (hasZ) MotionEvent.AXIS_Z else MotionEvent.AXIS_RX)
+            val ry = event.getAxisValue(if (hasZ) MotionEvent.AXIS_RZ else MotionEvent.AXIS_RY)
 
-            // Left stick emits DPAD focus navigation in UI mode. Canvas mode reserves right stick for zoom.
-            val navX = if (abs(lx) > abs(hx)) lx else hx
-            val navY = if (abs(ly) > abs(hy)) ly else hy
-            if (controllerMode == ControllerMode.UI && (abs(navX) > 0.65f || abs(navY) > 0.65f)) {
-                val now = System.currentTimeMillis()
-                if (now - lastUiMove > 240) {
-                    lastUiMove = now
-                    val code = if (abs(navY) > abs(navX)) {
-                        if (navY < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
-                    } else {
-                        if (navX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-                    }
-                    dispatchControllerKey(code)
+            val canvas = controllerMode == ControllerMode.CANVAS
+            moveX = if (canvas) deadZone(if (hx != 0f) hx * 0.35f else lx) else 0f
+            moveY = if (canvas) deadZone(if (hy != 0f) hy * 0.35f else ly) else 0f
+            turn = if (canvas && abs(rx) > abs(ry)) deadZone(rx) else 0f
+            zoomAxis = if (abs(ry) >= abs(rx)) deadZone(ry) else 0f
+
+            if (moveX != 0f || moveY != 0f || turn != 0f || zoomAxis != 0f) {
+                if (!looping) {
+                    looping = true
+                    lastFrame = 0L
+                    Choreographer.getInstance().postFrameCallback(stickLoop)
                 }
                 return true
             }
+            stopSticks()
+            if (canvas) return true
 
-            // Right stick vertical axis controls workspace canvas zoom, not the selected layer size.
-            if (abs(ry) > dead) {
-                vm.controllerZoom = (vm.controllerZoom * (1f - ry * 0.018f)).coerceIn(0.2f, 16f)
+            val navX = if (abs(lx) > abs(hx)) lx else hx
+            val navY = if (abs(ly) > abs(hy)) ly else hy
+            if (abs(navX) > 0.65f || abs(navY) > 0.65f) {
+                val now = System.currentTimeMillis()
+                if (now - lastUiMove > 240) {
+                    lastUiMove = now
+                    dispatchControllerKey(
+                        if (abs(navY) > abs(navX)) {
+                            if (navY < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+                        } else {
+                            if (navX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                        }
+                    )
+                }
                 return true
             }
         }
@@ -210,6 +253,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        stopSticks()
         vm.saveNow()
     }
 }
