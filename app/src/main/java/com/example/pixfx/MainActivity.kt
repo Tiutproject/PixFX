@@ -1,6 +1,10 @@
 package com.example.pixfx
 
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -26,10 +30,79 @@ import com.example.pixfx.ui.EditorScreen
 import com.example.pixfx.ui.FontsScreen
 import com.example.pixfx.ui.HomeScreen
 import com.example.pixfx.ui.SettingsDialog
+import kotlin.math.abs
 
 // AppCompatActivity diperlukan agar AppCompatDelegate.setApplicationLocales() (ganti bahasa per-aplikasi) berfungsi.
 class MainActivity : AppCompatActivity() {
     private val vm: EditorViewModel by viewModels()
+    private var controllerMode = ControllerMode.UI
+    private var lastUiMove = 0L
+
+    private enum class ControllerMode { UI, CANVAS }
+
+    private fun isController(event: KeyEvent): Boolean =
+        event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+        event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isController(event) && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_THUMBL -> {
+                    controllerMode = if (controllerMode == ControllerMode.UI) ControllerMode.CANVAS else ControllerMode.UI
+                    Toast.makeText(this, if (controllerMode == ControllerMode.UI) "Controller: UI" else "Controller: Canvas", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> {
+                    if (controllerMode == ControllerMode.UI && vm.currentId != null) {
+                        when (event.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> vm.undo()
+                            KeyEvent.KEYCODE_DPAD_DOWN -> vm.redo()
+                            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X -> vm.duplicateSelected()
+                            KeyEvent.KEYCODE_BUTTON_B -> vm.commitLive()
+                            KeyEvent.KEYCODE_BUTTON_Y -> vm.resetTransform()
+                        }
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        val isPad = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
+            event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
+        if (isPad && event.action == MotionEvent.ACTION_MOVE && vm.currentId != null) {
+            val lx = event.getAxisValue(MotionEvent.AXIS_X)
+            val ly = event.getAxisValue(MotionEvent.AXIS_Y)
+            val rx = event.getAxisValue(MotionEvent.AXIS_RX)
+            val ry = event.getAxisValue(MotionEvent.AXIS_RY)
+            if (controllerMode == ControllerMode.CANVAS) {
+                val dead = 0.18f
+                val dx = if (abs(lx) > dead) lx * 12f else 0f
+                val dy = if (abs(ly) > dead) ly * 12f else 0f
+                val zoom = if (abs(ry) > dead) (1f - ry * 0.012f).coerceIn(0.97f, 1.03f) else 1f
+                val rot = if (abs(rx) > dead) rx * 1.5f else 0f
+                if (dx != 0f || dy != 0f || zoom != 1f || rot != 0f) {
+                    vm.transformSelected(dx, dy, zoom, rot)
+                    vm.commitLive()
+                    return true
+                }
+            } else if (abs(lx) > 0.65f || abs(ly) > 0.65f) {
+                val now = System.currentTimeMillis()
+                if (now - lastUiMove > 220) {
+                    lastUiMove = now
+                    if (ly < -0.65f) vm.undo() else if (ly > 0.65f) vm.redo()
+                    else if (lx < -0.65f) vm.moveOrder(-1) else vm.moveOrder(1)
+                }
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +144,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        vm.saveNow()   // simpan otomatis saat aplikasi ke latar belakang
+        vm.saveNow()
     }
 }
