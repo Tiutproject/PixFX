@@ -44,6 +44,23 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Configure persistent release signing
+        env:
+          PIXFX_KEYSTORE_BASE64: ${{ secrets.PIXFX_KEYSTORE_BASE64 }}
+          PIXFX_STORE_PASSWORD: ${{ secrets.PIXFX_STORE_PASSWORD }}
+          PIXFX_KEY_ALIAS: ${{ secrets.PIXFX_KEY_ALIAS }}
+          PIXFX_KEY_PASSWORD: ${{ secrets.PIXFX_KEY_PASSWORD }}
+        run: |
+          test -n "$PIXFX_KEYSTORE_BASE64" || { echo "Missing repository secret PIXFX_KEYSTORE_BASE64"; exit 1; }
+          test -n "$PIXFX_STORE_PASSWORD" || { echo "Missing repository secret PIXFX_STORE_PASSWORD"; exit 1; }
+          test -n "$PIXFX_KEY_ALIAS" || { echo "Missing repository secret PIXFX_KEY_ALIAS"; exit 1; }
+          test -n "$PIXFX_KEY_PASSWORD" || { echo "Missing repository secret PIXFX_KEY_PASSWORD"; exit 1; }
+          echo "$PIXFX_KEYSTORE_BASE64" | base64 --decode > pixfx-release.keystore
+          echo "PIXFX_KEYSTORE_FILE=$GITHUB_WORKSPACE/pixfx-release.keystore" >> "$GITHUB_ENV"
+          echo "PIXFX_STORE_PASSWORD=$PIXFX_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "PIXFX_KEY_ALIAS=$PIXFX_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "PIXFX_KEY_PASSWORD=$PIXFX_KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Build Release APK
         run: gradle assembleRelease --stacktrace
 
