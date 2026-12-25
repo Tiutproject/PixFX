@@ -14,11 +14,20 @@ android {
         versionCode = 12
         versionName = "1.7.2"
     }
+    signingConfigs {
+        create("pixfxRelease") {
+            val keystorePath = System.getenv("PIXFX_KEYSTORE_FILE")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("PIXFX_STORE_PASSWORD")
+                keyAlias = System.getenv("PIXFX_KEY_ALIAS")
+                keyPassword = System.getenv("PIXFX_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            // Signed with the standard debug key so the release APK can be installed directly
-            // for sideload testing; this is not a Play Store production signing key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("pixfxRelease")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
