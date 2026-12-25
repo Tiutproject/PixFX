@@ -56,8 +56,22 @@ class MainActivity : AppCompatActivity() {
             )
     }
 
+    /** Kirim tombol navigasi sintetis dengan source gamepad agar Compose mengenalinya
+     * sebagai input controller, bukan input keyboard biasa. */
+    private fun dispatchControllerKey(keyCode: Int) {
+        val now = System.currentTimeMillis()
+        val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0).apply {
+            source = InputDevice.SOURCE_GAMEPAD
+        }
+        val up = KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0).apply {
+            source = InputDevice.SOURCE_GAMEPAD
+        }
+        super.dispatchKeyEvent(down)
+        super.dispatchKeyEvent(up)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (isController(event) && event.action == KeyEvent.ACTION_DOWN) {
+        if (isController(event) && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_BUTTON_THUMBL -> {
                     controllerMode = if (controllerMode == ControllerMode.UI) ControllerMode.CANVAS else ControllerMode.UI
@@ -69,9 +83,7 @@ class MainActivity : AppCompatActivity() {
                     if (vm.currentId != null) {
                         if (controllerMode == ControllerMode.CANVAS) vm.commitLive()
                         else {
-                            val now = System.currentTimeMillis()
-                            super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
-                            super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+                            dispatchControllerKey(KeyEvent.KEYCODE_DPAD_CENTER)
                         }
                         return true
                     }
@@ -144,8 +156,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         if (navX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
                     }
-                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
-                    super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+                    dispatchControllerKey(code)
                 }
                 return true
             }
