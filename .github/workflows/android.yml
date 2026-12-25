@@ -47,13 +47,13 @@ jobs:
       - name: Build Release APK
         run: gradle assembleRelease --stacktrace
 
-      - name: Name the Release APK with its version
-        run: cp app/build/outputs/apk/release/app-release.apk "PixFX-v${{ steps.ver.outputs.name }}-release.apk"
+      - name: Name the APK with its version
+        run: cp app/build/outputs/apk/release/app-release.apk "PixFX-v${{ steps.ver.outputs.name }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: PixFX-v${{ steps.ver.outputs.name }}
-          path: PixFX-v${{ steps.ver.outputs.name }}-release.apk
+          path: PixFX-v${{ steps.ver.outputs.name }}.apk
           if-no-files-found: error
 
       # Satu rilis per versi: v1.3, v1.4, ... Build ulang versi yang sama menggantikan rilis sebelumnya.
@@ -64,8 +64,8 @@ jobs:
         run: |
           TAG="v${{ steps.ver.outputs.name }}"
           gh release delete "$TAG" --cleanup-tag --yes || true
-          gh release create "$TAG" "PixFX-v${{ steps.ver.outputs.name }}-release.apk" \
+          gh release create "$TAG" "PixFX-v${{ steps.ver.outputs.name }}.apk" \
             --title "PixFX $TAG" \
             --target "$GITHUB_SHA" \
             --latest \
-            --notes "PixFX $TAG RELEASE APK (versionCode ${{ steps.ver.outputs.code }}) - build #${{ github.run_number }}"
+            --notes "PixFX $TAG (versionCode ${{ steps.ver.outputs.code }}) - build #${{ github.run_number }}"
