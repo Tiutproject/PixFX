@@ -40,9 +40,21 @@ class MainActivity : AppCompatActivity() {
 
     private enum class ControllerMode { UI, CANVAS }
 
-    private fun isController(event: KeyEvent): Boolean =
-        event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
-        event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+    private fun isController(event: KeyEvent): Boolean {
+        val sources = event.device?.sources ?: event.source
+        return sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+            sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
+            event.keyCode in setOf(
+                KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+                KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+                KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+                KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
+                KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+                KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT,
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
+            )
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (isController(event) && event.action == KeyEvent.ACTION_DOWN) {
@@ -110,20 +122,31 @@ class MainActivity : AppCompatActivity() {
         val isPad = event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
             event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
         if (isPad && event.action == MotionEvent.ACTION_MOVE && vm.currentId != null) {
+            val device = event.device
             val lx = event.getAxisValue(MotionEvent.AXIS_X)
             val ly = event.getAxisValue(MotionEvent.AXIS_Y)
-            val ry = event.getAxisValue(MotionEvent.AXIS_RY)
+            val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+            val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+            // DS4 Bluetooth Android reports right stick as RZ/ Z on some ROMs,
+            // and RX/RY on others. Prefer whichever axis has the stronger signal.
+            val ry = listOf(
+                event.getAxisValue(MotionEvent.AXIS_RY),
+                event.getAxisValue(MotionEvent.AXIS_RZ),
+                event.getAxisValue(MotionEvent.AXIS_Z)
+            ).maxByOrNull { abs(it) } ?: 0f
             val dead = 0.20f
 
             // Left stick emits DPAD navigation in UI mode; canvas mode keeps it for direct canvas movement.
-            if (controllerMode == ControllerMode.UI && (abs(lx) > 0.65f || abs(ly) > 0.65f)) {
+            val navX = if (abs(lx) > abs(hx)) lx else hx
+            val navY = if (abs(ly) > abs(hy)) ly else hy
+            if (controllerMode == ControllerMode.UI && (abs(navX) > 0.65f || abs(navY) > 0.65f)) {
                 val now = System.currentTimeMillis()
                 if (now - lastUiMove > 240) {
                     lastUiMove = now
-                    val code = if (abs(ly) > abs(lx)) {
-                        if (ly < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+                    val code = if (abs(navY) > abs(navX)) {
+                        if (navY < 0f) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
                     } else {
-                        if (lx < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                        if (navX < 0f) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
                     }
                     super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
                     super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
