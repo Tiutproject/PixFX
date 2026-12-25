@@ -64,10 +64,15 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, if (controllerMode == ControllerMode.UI) "Controller: UI" else "Controller: Canvas", Toast.LENGTH_SHORT).show()
                     return true
                 }
-                // PlayStation Cross = Android BUTTON_A (confirm/activate)
+                // PS Cross: activate the currently focused Compose control in UI mode.
                 KeyEvent.KEYCODE_BUTTON_A -> {
-                    if (controllerMode == ControllerMode.CANVAS && vm.currentId != null) {
-                        vm.commitLive()
+                    if (vm.currentId != null) {
+                        if (controllerMode == ControllerMode.CANVAS) vm.commitLive()
+                        else {
+                            val now = System.currentTimeMillis()
+                            super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+                            super.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+                        }
                         return true
                     }
                 }
@@ -77,10 +82,11 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
                 // PlayStation Square = Android BUTTON_X (redo)
+                // PS Square = Android BUTTON_X -> redo
                 KeyEvent.KEYCODE_BUTTON_X -> {
                     if (vm.currentId != null) { vm.redo(); return true }
                 }
-                // PlayStation Triangle = Android BUTTON_Y (undo)
+                // PS Triangle = Android BUTTON_Y -> undo
                 KeyEvent.KEYCODE_BUTTON_Y -> {
                     if (vm.currentId != null) { vm.undo(); return true }
                 }
@@ -101,18 +107,8 @@ class MainActivity : AppCompatActivity() {
                     vm.controllerSettingsRequested = true
                     return true
                 }
-                KeyEvent.KEYCODE_DPAD_UP -> {
-                    if (vm.currentId != null) { vm.selectAdjacentLayer(-1); return true }
-                }
-                KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (vm.currentId != null) { vm.selectAdjacentLayer(1); return true }
-                }
-                KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    if (vm.currentId != null) { vm.tool = Tool.SELECT; return true }
-                }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    if (vm.currentId != null) { vm.tool = Tool.PEN; return true }
-                }
+                // D-pad navigates the real Compose focus tree (tool buttons, panels, layer controls).
+                // Do not consume it here: swallowing it made the controller guide appear but do nothing.
             }
         }
         return super.dispatchKeyEvent(event)
@@ -136,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             ).maxByOrNull { abs(it) } ?: 0f
             val dead = 0.20f
 
-            // Left stick emits DPAD navigation in UI mode; canvas mode keeps it for direct canvas movement.
+            // Left stick emits DPAD focus navigation in UI mode. Canvas mode reserves right stick for zoom.
             val navX = if (abs(lx) > abs(hx)) lx else hx
             val navY = if (abs(ly) > abs(hy)) ly else hy
             if (controllerMode == ControllerMode.UI && (abs(navX) > 0.65f || abs(navY) > 0.65f)) {
